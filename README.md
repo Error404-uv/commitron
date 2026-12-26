@@ -4,14 +4,36 @@
 
 ### A safer, multi-provider AI Git assistant for your terminal
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-blue)](https://www.python.org/)
+[![CI](https://github.com/Error404-uv/commitron/actions/workflows/ci.yml/badge.svg)](https://github.com/Error404-uv/commitron/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/commitron?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/commitron/)
+[![Downloads](https://img.shields.io/pypi/dm/commitron?color=blue)](https://pypi.org/project/commitron/)
+[![Python](https://img.shields.io/pypi/pyversions/commitron?logo=python&logoColor=white)](https://pypi.org/project/commitron/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Windows](https://img.shields.io/badge/Windows-tested-success)](https://github.com/Error404-uv/commitron/actions)
-[![Linux/macOS](https://img.shields.io/badge/Linux%20%2F%20macOS-pyproject-wheel-success)](https://pypi.org/project/commitron/)
+
+<sub>Windows · macOS · Linux (Ubuntu, Debian, Fedora, Arch, Kali, Parrot OS)</sub>
 
 </div>
 
 Commitron assists with everyday Git workflows and uses an AI provider you choose to draft commit messages or explain changes. It works from staged or unstaged diffs; it can stage only paths you explicitly select with `commitron stage`, and it never silently stages files. It does not push, pull, reset, stash, or rewrite history.
+
+```console
+$ commitron commit
+
+╭─ Suggested commit messages ──────────────────────────────────╮
+│ 1. feat(auth): add JWT refresh token support                 │
+│ 2. feat(auth): renew expired tokens automatically           │
+│ 3. fix(auth): handle malformed refresh response             │
+╰──────────────────────────────────────────────────────────────╯
+Pick a number, e to edit, c to cancel (1): 1
+✔ Commit created successfully.
+```
+
+```bash
+pip install commitron           # Python 3.11+
+export GEMINI_API_KEY="..."     # or openai, anthropic, groq, deepseek, openrouter, ollama
+commitron doctor                # verify Git, config, credentials, network
+```
+
 
 ## What's new in 1.0.0rc5
 
@@ -359,6 +381,14 @@ ruff check src tests
 ```
 
 CI is configured to run the test suite on Windows, macOS, and Linux with Python 3.11, 3.12, 3.13, 3.14, and 3.15. Provider network calls are mocked/not required by the unit test suite; test a provider separately with your own key or local model.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, the checks a change must pass, and the safety invariants this project will not trade away. By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Report vulnerabilities privately via [GitHub security advisories](https://github.com/Error404-uv/commitron/security/advisories/new). See [SECURITY.md](SECURITY.md) for scope, timelines, and the security design notes.
 
 ## License
 

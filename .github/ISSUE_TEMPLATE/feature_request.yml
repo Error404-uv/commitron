@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest a capability or an improvement
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, check the README: Commitron deliberately never runs `git add .`, force-pushes, or rewrites history. Requests that violate those safety guarantees will be declined.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and discussions for this idea
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that Commitron makes hard today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: The interface you imagine — command, flag, or config. Rough sketches are fine.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing commands, other tools, or workarounds you tried.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Commit message generation
+        - Providers / models
+        - Diff and history analysis
+        - Staging and branching
+        - Configuration and credentials
+        - Safety and privacy
+        - Performance
+        - Documentation
+        - Other
+    validations:
+      required: true

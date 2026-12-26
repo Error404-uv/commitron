@@ -1,0 +1,99 @@
+name: Bug report
+description: Something broke or behaved unexpectedly
+title: "bug: "
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please redact API keys and any sensitive repository content before pasting output.
+        For security vulnerabilities, use [private reporting](https://github.com/Error404-uv/commitron/security/advisories/new) instead.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I am running the latest version (`commitron --version`)
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Commitron version
+      description: Output of `commitron --version`
+      placeholder: "Commitron 1.0.0rc5"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 10/11
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux — Ubuntu/Debian
+        - Linux — Fedora/RHEL
+        - Linux — Arch
+        - Linux — Kali/Parrot
+        - Linux — other
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.4"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider in use
+      options:
+        - Gemini
+        - OpenAI
+        - Anthropic
+        - Groq
+        - DeepSeek
+        - OpenRouter
+        - Ollama (local)
+        - Not provider-related
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The exact command you ran and the full output. Use `commitron doctor` if the problem is environmental.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that helps — repository size, unusual file names, custom `base_url`, etc.
