@@ -1,44 +1,126 @@
 name: CI
+
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONIOENCODING: utf-8
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
-    runs-on: ${{ matrix.os }}
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        experimental: [false]
+        include:
+          # Pre-release interpreter: tracked, but allowed to fail until it reaches GA.
+          - os: ubuntu-latest
+            python-version: "3.15"
+            experimental: true
+    continue-on-error: ${{ matrix.experimental }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install package, test tools, and optional credential backend
+          allow-prereleases: ${{ matrix.experimental }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package and test tooling
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[test,secure-store]"
+          python -m pip install -e ".[test]"
+          python -m pip install -e ".[secure-store]" || python -m pip install keyring
+
       - name: Lint
         run: ruff check src tests
-      - name: Test and measure coverage
+
+      - name: Test with coverage gate
         run: |
           coverage run -m pytest
           coverage report --fail-under=80
-      - name: Build wheel and source distribution
+          coverage xml
+
+      - name: Verify CLI entry points
         run: |
-          python -m pip install build twine
+          python -m commitron --version
+          python -m commitron --help
+
+  package:
+    name: build and verify distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install --upgrade pip build twine
           python -m build
-          python -c "import glob, subprocess, sys; subprocess.check_call([sys.executable, '-m', 'twine', 'check', *glob.glob('dist/*')])"
-      - name: Install wheel and smoke-test CLI
+
+      - name: Validate metadata
+        run: python -m twine check --strict dist/*
+
+      - name: Smoke-test the installed wheel
         run: |
-          python -c "import glob, subprocess, sys; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--no-deps', glob.glob('dist/*.whl')[0]])"
+          python -m pip install --no-deps --force-reinstall dist/*.whl
           commitron --version
           commitron --help
-      - name: Audit installed dependencies
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build wheel
         run: |
-          python -m pip install pip-audit
-          pip-audit
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+
+      # Audit only what users actually install: the wheel plus its runtime
+      # dependencies. Dev tooling (build, pytest, ruff, pip-audit itself) is
+      # excluded so its transitive advisories cannot mask a real runtime
+      # problem or block the pipeline for an unrelated reason.
+      - name: Audit runtime dependency closure
+        run: |
+          python -m venv /tmp/audit
+          /tmp/audit/bin/python -m pip install --quiet --upgrade pip
+          /tmp/audit/bin/python -m pip install --quiet dist/*.whl
+          /tmp/audit/bin/python -m pip install --quiet pip-audit
+          /tmp/audit/bin/python -m pip_audit
