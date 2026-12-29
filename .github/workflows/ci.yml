@@ -39,7 +39,6 @@ jobs:
           - { os: ubuntu-latest,  python-version: "3.14", experimental: false }
           - { os: windows-latest, python-version: "3.11", experimental: false }
           - { os: windows-latest, python-version: "3.14", experimental: false }
-          - { os: macos-latest,   python-version: "3.12", experimental: false }
           # Pre-release interpreter: tracked, but allowed to fail until it reaches GA.
           - { os: ubuntu-latest,  python-version: "3.15", experimental: true }
     continue-on-error: ${{ matrix.experimental }}

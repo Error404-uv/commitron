@@ -302,11 +302,17 @@ pytest
 ruff check src tests
 ```
 
-CI runs the suite on Linux across Python 3.11–3.14 (plus 3.15 as a preview that
-is allowed to fail), with bookend interpreters on Windows (3.11, 3.14) and macOS
-(3.12). Separate jobs build and validate the distribution, and audit the runtime
-dependency closure. Provider network calls are mocked, so the suite needs no API
-key; test a provider separately with your own key or a local model.
+CI runs on every push: Linux across Python 3.11–3.14 (plus 3.15 as a preview that
+is allowed to fail) and Windows on the bookend versions (3.11, 3.14). Separate
+jobs build and validate the distribution and audit the runtime dependency
+closure.
+
+macOS runs in its own [workflow](.github/workflows/macos.yml) — on demand, weekly,
+and for release tags. Hosted macOS runners are scarce enough that a queued job is
+sometimes cancelled after fifteen minutes without starting, so it does not gate
+every push. macOS is supported and tested; it is simply not allowed to decide
+whether a push is green. Provider network calls are mocked, so the suite needs no
+API key; test a provider separately with your own key or a local model.
 
 ## Contributing
 

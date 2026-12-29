@@ -1,0 +1,63 @@
+name: macOS
+
+# Hosted macOS runners are scarce, and on this repository a queued macOS job is
+# cancelled after fifteen minutes without ever starting a step. Rather than let
+# runner capacity gate every push to main, macOS coverage runs on demand, weekly,
+# and for release tags. See docs/troubleshooting.md for the rationale.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"      # Mondays, 06:00 UTC
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  test:
+    name: test (macos-latest, py${{ matrix.python-version }})
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package and test tooling
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e ".[test]"
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: Test with coverage gate
+        run: |
+          coverage run -m pytest
+          coverage report --fail-under=80
+
+      - name: Verify CLI entry points
+        run: |
+          python -m commitron --version
+          python -m commitron --help
+
+      - name: Smoke-test the config path on macOS
+        run: python -c "from commitron.config import config_path; p = config_path(); print(p); assert 'Application Support' in str(p), p"
