@@ -15,7 +15,7 @@ commitron doctor        # verifies the key and endpoint for the active provider
 | --- | --- | --- | --- | --- |
 | Google Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-2.5-flash` | Yes |
 | OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4.1-mini` | Paid |
-| Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | `claude-3-haiku-20240307` | Limited |
+| Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` | Limited |
 | Groq | `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | Yes |
 | DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` | Yes |
 | OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` | Yes (credit) |
@@ -49,7 +49,7 @@ Anything available to your account works as a model name.
 ```bash
 export ANTHROPIC_API_KEY="..."
 commitron config set provider anthropic
-commitron config set model claude-3-haiku-20240307
+commitron config set model claude-haiku-5-5
 ```
 
 Uses the Messages API with the required `anthropic-version` header.
@@ -156,3 +156,18 @@ Client errors other than 429 (bad key, unknown model) fail immediately — retry
 them cannot help. Use `--verbose` to see each attempt.
 
 Requests time out after 90 seconds and responses are capped at 2 MB.
+
+## Model IDs go stale
+
+Provider model IDs get retired, and a retired ID returns a hard 404 rather than
+silently falling back. Treat every default above as a starting point:
+
+```bash
+commitron config set model <current-id>
+commitron doctor            # confirms the endpoint answers
+```
+
+Anthropic retired `claude-3-haiku-20240307` on 2026-04-20; this document and the
+Anthropic adapter default now name `claude-haiku-5-5`. If a request fails with
+HTTP 404 or "model not found", check the provider's model list, set the current
+ID, and re-run `commitron doctor`.

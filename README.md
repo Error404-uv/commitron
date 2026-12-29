@@ -50,7 +50,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history, or the
 
 - Python 3.11 or newer (CI targets 3.11–3.15)
 - Git available on `PATH`
-- An API key for Gemini or OpenAI, or a running local Ollama server
+- An API key for any hosted provider — Gemini, OpenAI, Anthropic, Groq, DeepSeek, or OpenRouter — or a running local Ollama server
 
 Commitron works out of the box on Windows 10/11, macOS (Intel + Apple Silicon), and all mainstream Linux distributions — Ubuntu, Debian, Fedora, Arch, Kali, Parrot OS, Mint, etc. Because the wheel is `py3-none-any` (pure Python), there is no per-platform build; the same installed package runs on every OS.
 
@@ -85,8 +85,6 @@ pytest
 ruff check src tests
 ```
 
-The legacy source-checkout command `python smart_commit.py` remains available as a compatibility shim and invokes the maintained `commitron` CLI. It no longer contains a separate implementation.
-
 ## AI providers
 
 Commitron works with any AI provider you choose. Built-in providers (all configurable via `commitron config set provider <name>`):
@@ -101,96 +99,83 @@ Commitron works with any AI provider you choose. Built-in providers (all configu
 
 Any of these can be set via environment variable, saved in the OS keychain (`commitron auth set <provider>`), or configured interactively with `commitron config wizard`. Ollama needs no API key.
 
-## Choose an AI provider
-
-The default provider remains Gemini for compatibility:
+## Configure a provider
 
 ```bash
-commitron config set provider gemini
-```
-
-**Gemini** — set `GEMINI_API_KEY` in your environment. Default model: `gemini-2.5-flash`.
-
-**OpenAI** — set `OPENAI_API_KEY` in your environment, then:
-
-```bash
-commitron config set provider openai
-commitron config set model gpt-4.1-mini
-```
-
-**Ollama** — start Ollama locally, pull a model, then configure it:
-
-```bash
-ollama pull qwen2.5-coder:7b
-commitron config set provider ollama
-commitron config set model qwen2.5-coder:7b
-```
-
-View or interactively configure the effective settings:
-
-```bash
+commitron config set provider groq
+commitron config set model llama-3.3-70b-versatile
 commitron config show
-commitron config wizard
+commitron config wizard          # interactive setup
 ```
 
-Store API credentials in the operating-system credential manager (optional):
+Every provider, its default model, free tier, and key name lives in
+[docs/providers.md](docs/providers.md). Nothing else is required to switch.
 
-```bash
-python -m pip install "commitron[secure-store]"
-commitron auth set gemini
-commitron auth set openai
-commitron auth status
-commitron auth delete openai
-```
+### API keys
 
-The optional keyring integration uses an available OS-backed credential backend and refuses known plaintext/fallback backends. Environment variables (`GEMINI_API_KEY`, `OPENAI_API_KEY`) take precedence. If a secure OS backend is unavailable, use environment variables instead. Credentials are never written to Commitron's JSON configuration or profile files.
+Environment variables take precedence over the optional OS keychain.
 
-Save and switch between named provider configurations (API keys are never included):
-
-```bash
-commitron config profile save work
-commitron config profile save local
-commitron config profile list
-commitron config profile use local
-commitron config profile delete work
-```
-
-Open the interactive terminal menu:
-
-```bash
-commitron menu
-```
-
-Settings are stored in a per-user `config.json` location: `%APPDATA%\\commitron` on Windows, `~/Library/Application Support/commitron` on macOS, or `$XDG_CONFIG_HOME/commitron` (default `~/.config/commitron`) on Linux. Environment variables override saved settings:
-
-- `COMMITRON_PROVIDER`
-- `COMMITRON_MODEL`
-- `COMMITRON_BASE_URL`
-- `GEMINI_API_KEY` / `OPENAI_API_KEY`
-
-Provider-specific model overrides are also supported through `COMMITRON_GEMINI_MODEL`, `COMMITRON_OPENAI_MODEL`, and `COMMITRON_OLLAMA_MODEL`.
-
-Set the relevant key in the current terminal session:
+| Provider | Variable |
+| --- | --- |
+| Gemini | `GEMINI_API_KEY` |
+| OpenAI | `OPENAI_API_KEY` |
+| Anthropic | `ANTHROPIC_API_KEY` |
+| Groq | `GROQ_API_KEY` |
+| DeepSeek | `DEEPSEEK_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| Ollama | none needed (local) |
 
 ```powershell
 # Windows PowerShell
-$env:GEMINI_API_KEY = "your-key"
-$env:OPENAI_API_KEY = "your-key"
+$env:GROQ_API_KEY = "your-key"
 ```
 
 ```bat
 :: Windows Command Prompt
-set GEMINI_API_KEY=your-key
-set OPENAI_API_KEY=your-key
+set GROQ_API_KEY=your-key
 ```
 
 ```bash
 # macOS / Linux
-export GEMINI_API_KEY="your-key"
-export OPENAI_API_KEY="your-key"
+export GROQ_API_KEY="your-key"
 ```
 
-For OpenAI-compatible gateways, set `base_url` to the API root (for example `https://your-host.example/v1`). Do not put credentials in the URL. Remote HTTP endpoints are rejected to avoid sending API credentials over an unencrypted connection.
+### Keys in the OS keychain
+
+```bash
+pip install "commitron[secure-store]"
+commitron auth set groq          # prompts; input is not echoed
+commitron auth status            # per-provider state, no secret shown
+commitron auth delete groq
+```
+
+Plaintext and fallback keyring backends are refused. With no secure backend
+available, use environment variables.
+
+### Profiles and session overrides
+
+```bash
+commitron config profile save work
+commitron config profile list
+commitron config profile use work
+commitron config profile delete work
+```
+
+Config lives at `%APPDATA%\commitron` on Windows,
+`~/Library/Application Support/commitron` on macOS, and
+`$XDG_CONFIG_HOME/commitron` (default `~/.config/commitron`) on Linux. Print the
+exact path with `commitron config path`.
+
+One-session overrides: `COMMITRON_PROVIDER`, `COMMITRON_MODEL`,
+`COMMITRON_BASE_URL`, and `COMMITRON_<PROVIDER>_MODEL` for any provider — for
+example `COMMITRON_ANTHROPIC_MODEL` or `COMMITRON_OPENROUTER_MODEL`.
+
+### Custom endpoints
+
+Point `base_url` at an API root, for example
+`https://your-gateway.example/v1`. Credentials in the URL are rejected and remote
+plain-HTTP endpoints are refused, so a key is never sent unencrypted. Redirects
+are not followed.
 
 ## Git workflows
 

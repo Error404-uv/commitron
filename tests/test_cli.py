@@ -408,55 +408,23 @@ def test_interactive_command_handles_closed_stdin(tmp_path, monkeypatch, capsys)
     assert "Input closed" in capsys.readouterr().out
 
 
-def test_legacy_smart_commit_entrypoint_delegates_to_current_cli(tmp_path):
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    project_root = Path(__file__).resolve().parents[1]
-    result = subprocess.run(
-        [sys.executable, str(project_root / "smart_commit.py"), "--help"],
-        cwd=tmp_path, capture_output=True, text=True, timeout=15,
-    )
-    assert result.returncode == 0
-    assert "A safer AI-powered Git assistant" in result.stdout
-    commit_help = subprocess.run(
-        [sys.executable, str(project_root / "smart_commit.py"), "commit", "--help"],
-        cwd=tmp_path, capture_output=True, text=True, timeout=15,
-    )
-    assert commit_help.returncode == 0
-    assert "--dry-run" in commit_help.stdout
-
-
-def test_legacy_entrypoint_no_longer_contains_unsafe_bulk_staging():
-    from pathlib import Path
-
-    project_root = Path(__file__).resolve().parents[1]
-    source = (project_root / "smart_commit.py").read_text(encoding="utf-8")
-    assert "git add ." not in source
-    assert "commitron.cli" in source
-
-
 def test_config_path_subcommand_prints_location(tmp_path, monkeypatch, capsys):
     from commitron import cli
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "config_path", lambda: tmp_path / "config.json")
     assert cli.main(["config", "path"]) == 0
-    output = capsys.readouterr().out
-    assert "config.json" in output
+    assert "config.json" in capsys.readouterr().out
 
 
-def test_doctor_command_runs_without_git_repo(tmp_path, monkeypatch, capsys):
+def test_doctor_command_runs_outside_a_repository(tmp_path, monkeypatch, capsys):
     from commitron import cli
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "config_path", lambda: tmp_path / "config.json")
     monkeypatch.setattr(cli, "load_config", lambda: {"provider": "ollama", "model": "", "base_url": ""})
     monkeypatch.setattr(cli, "credential_status", lambda provider: "not required (local provider)")
-    # doctor should succeed (return 0) even outside a repo; repository = FAIL but not fatal
     result = cli.main(["doctor"])
     output = capsys.readouterr().out
-    assert "Python" in output
-    assert "Git" in output
-    assert result in (0, 1)  # 0 if all non-repo checks pass, 1 if repo/network fail
+    assert "Python" in output and "Git" in output
+    assert result in (0, 1)

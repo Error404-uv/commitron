@@ -221,7 +221,7 @@ class AnthropicProvider(BaseProvider):
             )
         endpoint = "messages"
         payload = {
-            "model": self.model or "claude-3-haiku-20240307",
+            "model": self.model or "claude-haiku-5-5",
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,
             "temperature": 0.35,
@@ -327,7 +327,7 @@ register_provider("gemini", GeminiProvider, "GEMINI_API_KEY", "gemini-2.5-flash"
 register_provider("openai", OpenAIProvider, "OPENAI_API_KEY", "gpt-4.1-mini",
                   "https://api.openai.com/v1")
 register_provider("ollama", OllamaProvider, "", "qwen2.5-coder:7b", "http://localhost:11434")
-register_provider("anthropic", AnthropicProvider, "ANTHROPIC_API_KEY", "claude-3-haiku-20240307",
+register_provider("anthropic", AnthropicProvider, "ANTHROPIC_API_KEY", "claude-haiku-5-5",
                   "https://api.anthropic.com/v1")
 register_provider("groq", GroqProvider, "GROQ_API_KEY", "llama-3.3-70b-versatile",
                   "https://api.groq.com/openai/v1")

@@ -17,7 +17,7 @@ def _configure(monkeypatch, provider, model="", base_url=""):
 def test_anthropic_request_uses_messages_endpoint(monkeypatch):
     from commitron import ai
 
-    _configure(monkeypatch, "anthropic", "claude-3-haiku-20240307")
+    _configure(monkeypatch, "anthropic", "claude-haiku-5-5")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
 
     captured = {}
@@ -34,7 +34,7 @@ def test_anthropic_request_uses_messages_endpoint(monkeypatch):
     assert captured["url"] == "https://api.anthropic.com/v1/messages"
     assert captured["headers"]["x-api-key"] == "sk-ant-test"
     assert captured["headers"]["anthropic-version"] == "2023-06-01"
-    assert captured["payload"]["model"] == "claude-3-haiku-20240307"
+    assert captured["payload"]["model"] == "claude-haiku-5-5"
 
 
 def test_anthropic_missing_key_raises_provider_error(monkeypatch):
@@ -239,7 +239,7 @@ def test_default_models_match_registry():
     assert DEFAULT_MODELS["gemini"] == "gemini-2.5-flash"
     assert DEFAULT_MODELS["openai"] == "gpt-4.1-mini"
     assert DEFAULT_MODELS["ollama"] == "qwen2.5-coder:7b"
-    assert DEFAULT_MODELS["anthropic"] == "claude-3-haiku-20240307"
+    assert DEFAULT_MODELS["anthropic"] == "claude-haiku-5-5"
     assert DEFAULT_MODELS["groq"] == "llama-3.3-70b-versatile"
     assert DEFAULT_MODELS["deepseek"] == "deepseek-chat"
     assert DEFAULT_MODELS["openrouter"] == "openai/gpt-4o-mini"
