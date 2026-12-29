@@ -19,9 +19,19 @@ DEFAULTS: Dict[str, str] = {
 }
 
 
+def os_name() -> str:
+    """Return the current OS name.
+
+    Kept as a function so path selection is testable without patching ``os.name``.
+    Patching ``os.name`` globally would also change how ``pathlib.Path`` selects
+    between ``PosixPath`` and ``WindowsPath``, which breaks on other platforms.
+    """
+    return os.name
+
+
 def config_path() -> Path:
     """Return the platform-appropriate per-user config path."""
-    if os.name == "nt":
+    if os_name() == "nt":
         root = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
     elif sys_platform() == "darwin":
         root = Path.home() / "Library" / "Application Support"
@@ -95,7 +105,7 @@ def save_config(updates: Dict[str, str]) -> Path:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(current, handle, indent=2)
             handle.write("\n")
-        if os.name != "nt":
+        if os_name() != "nt":
             try:
                 os.chmod(temp_name, 0o600)
             except OSError:
@@ -198,7 +208,7 @@ def save_project_convention(repo_root: Path, convention: str) -> Path:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(existing, handle, indent=2, ensure_ascii=False)
             handle.write("\n")
-        if os.name != "nt":
+        if os_name() != "nt":
             try:
                 os.chmod(temp_name, 0o600)
             except OSError:
@@ -277,7 +287,7 @@ def _write_profiles(profiles: Dict[str, Dict[str, str]]) -> Path:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(profiles, handle, indent=2, sort_keys=True)
             handle.write("\n")
-        if os.name != "nt":
+        if os_name() != "nt":
             try:
                 os.chmod(temp_name, 0o600)
             except OSError:

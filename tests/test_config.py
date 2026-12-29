@@ -113,9 +113,11 @@ def test_load_file_ignores_unknown_keys_but_validates_known_types(tmp_path):
 def test_config_path_uses_windows_appdata(monkeypatch, tmp_path):
     from commitron import config
 
-    # tmp_path is a native-platform Path; test APPDATA handling using a native path.
+    # Patch the os_name() helper, never os.name itself: patching os.name
+    # globally would also flip pathlib's Path to WindowsPath and break on
+    # non-Windows runners.
     roaming = tmp_path / "Roaming"
-    monkeypatch.setattr(config.os, "name", "nt")
+    monkeypatch.setattr(config, "os_name", lambda: "nt")
     monkeypatch.setenv("APPDATA", str(roaming))
     assert config.config_path() == roaming / "commitron" / "config.json"
 
@@ -123,10 +125,29 @@ def test_config_path_uses_windows_appdata(monkeypatch, tmp_path):
 def test_config_path_uses_macos_application_support(monkeypatch, tmp_path):
     from commitron import config
 
-    monkeypatch.setattr(config.os, "name", "posix")
+    monkeypatch.setattr(config, "os_name", lambda: "posix")
     monkeypatch.setattr(config, "sys_platform", lambda: "darwin")
     monkeypatch.setattr(config.Path, "home", lambda: tmp_path)
     assert config.config_path() == tmp_path / "Library" / "Application Support" / "commitron" / "config.json"
+
+
+def test_config_path_falls_back_to_xdg_on_linux(monkeypatch, tmp_path):
+    from commitron import config
+
+    monkeypatch.setattr(config, "os_name", lambda: "posix")
+    monkeypatch.setattr(config, "sys_platform", lambda: "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert config.config_path() == tmp_path / "xdg" / "commitron" / "config.json"
+
+
+def test_config_path_defaults_to_dot_config_without_xdg(monkeypatch, tmp_path):
+    from commitron import config
+
+    monkeypatch.setattr(config, "os_name", lambda: "posix")
+    monkeypatch.setattr(config, "sys_platform", lambda: "linux")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr(config.Path, "home", lambda: tmp_path)
+    assert config.config_path() == tmp_path / ".config" / "commitron" / "config.json"
 
 
 def test_base_url_rejects_query_fragment_invalid_port_and_whitespace(tmp_path, monkeypatch):
