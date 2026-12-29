@@ -24,17 +24,24 @@ jobs:
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
+      # Full interpreter matrix on Linux; bookend versions on Windows and macOS,
+      # which keeps runner pressure low without dropping OS coverage. macOS
+      # runners are scarce on the hosted pool: queueing four at once meant jobs
+      # sat fifteen minutes and were cancelled without ever starting.
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
-        experimental: [false]
         include:
+          - { os: ubuntu-latest,  python-version: "3.11", experimental: false }
+          - { os: ubuntu-latest,  python-version: "3.12", experimental: false }
+          - { os: ubuntu-latest,  python-version: "3.13", experimental: false }
+          - { os: ubuntu-latest,  python-version: "3.14", experimental: false }
+          - { os: windows-latest, python-version: "3.11", experimental: false }
+          - { os: windows-latest, python-version: "3.14", experimental: false }
+          - { os: macos-latest,   python-version: "3.12", experimental: false }
           # Pre-release interpreter: tracked, but allowed to fail until it reaches GA.
-          - os: ubuntu-latest
-            python-version: "3.15"
-            experimental: true
+          - { os: ubuntu-latest,  python-version: "3.15", experimental: true }
     continue-on-error: ${{ matrix.experimental }}
     steps:
       - uses: actions/checkout@v4

@@ -302,7 +302,11 @@ pytest
 ruff check src tests
 ```
 
-CI is configured to run the test suite on Windows, macOS, and Linux with Python 3.11, 3.12, 3.13, 3.14, and 3.15. Provider network calls are mocked/not required by the unit test suite; test a provider separately with your own key or local model.
+CI runs the suite on Linux across Python 3.11–3.14 (plus 3.15 as a preview that
+is allowed to fail), with bookend interpreters on Windows (3.11, 3.14) and macOS
+(3.12). Separate jobs build and validate the distribution, and audit the runtime
+dependency closure. Provider network calls are mocked, so the suite needs no API
+key; test a provider separately with your own key or a local model.
 
 ## Contributing
 
