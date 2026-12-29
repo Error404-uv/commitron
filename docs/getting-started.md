@@ -40,11 +40,14 @@ The default is Gemini. For a free tier, Gemini or Groq is the quickest start.
 export GEMINI_API_KEY="..."          # Windows PowerShell: $env:GEMINI_API_KEY="..."
 ```
 
-Switch provider whenever you like:
+Switch provider whenever you like, then ask the provider which models your key
+can actually use:
 
 ```bash
 commitron config set provider groq
-commitron config set model llama-3.3-70b-versatile
+commitron models                      # everything this key unlocks
+commitron models --set                # pick one from that list
+commitron config set model llama-3.3-70b-versatile   # or set it directly
 ```
 
 Store the key in your OS keychain instead of the environment:

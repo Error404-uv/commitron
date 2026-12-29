@@ -26,6 +26,18 @@ There is no allow-list and no validation against a hardcoded catalogue: a model
 that exists at the provider is a model you can use. `commitron doctor` confirms
 the endpoint answers, and `--verbose` prints the model actually sent.
 
+To see exactly what your key unlocks, ask the provider:
+
+```console
+$ commitron models                       # active provider
+$ commitron models --provider anthropic  # any other provider
+$ commitron models --filter coder        # narrow a long list
+$ commitron models --set                 # pick and save in one step
+```
+
+That list is live — whatever the provider returns for your credential, including
+beta and subscription-only models. See the [CLI reference](cli-reference.md#models).
+
 Model IDs do get retired. A retired ID fails with HTTP 404 rather than falling
 back, so if a request suddenly stops working, check the provider's model list and
 set a current one. See [Model IDs go stale](#model-ids-go-stale).

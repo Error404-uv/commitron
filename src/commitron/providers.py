@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, Protocol
+from typing import Any, Dict, List, Protocol
 
 from .credentials import get_credential
 
@@ -62,11 +62,12 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _request_json(url: str, payload: Dict, headers: Dict[str, str]) -> Dict:
-    request = urllib.request.Request(
-        url, data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", **headers}, method="POST",
-    )
+def _request_json(url: str, payload: Dict | None, headers: Dict[str, str], method: str = "POST") -> Dict:
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    request_headers = dict(headers)
+    if body is not None:
+        request_headers = {"Content-Type": "application/json", **request_headers}
+    request = urllib.request.Request(url, data=body, headers=request_headers, method=method)
     opener = urllib.request.build_opener(_NoRedirectHandler())
     default_retries = 1 if "localhost" in url or "127.0.0.1" in url else 3
     max_retries = int(os.environ.get("COMMITRON_RETRY_COUNT", str(default_retries)))
@@ -154,8 +155,47 @@ class BaseProvider:
         data = _request_json(url, payload, self.headers())
         return _extract_text(data, self.PROVIDER_NAME)
 
+    def _get(self, path_or_url: str, query: str = "") -> Dict:
+        url = path_or_url if path_or_url.startswith(("http://", "https://")) else (
+            self.base_url.rstrip("/") + "/" + path_or_url.lstrip("/")
+        )
+        if query:
+            url = url + ("&" if "?" in url else "?") + query
+        return _request_json(url, None, self.headers(), method="GET")
+
     def headers(self) -> Dict[str, str]:
         return {}
+
+    def list_models(self) -> List[str]:
+        """Return the model IDs this provider will accept for the current credential.
+
+        Adapters that expose a listing endpoint override this. Raises
+        ProviderError when the provider has no listing endpoint or the credential
+        is rejected.
+        """
+        raise ProviderError("{} does not expose a model listing.".format(self.PROVIDER_NAME.title()))
+
+    def _models_from_openai_shape(self, payload: Dict) -> List[str]:
+        entries = payload.get("data")
+        if not isinstance(entries, list):
+            raise ProviderError("{} returned an unexpected model list.".format(self.PROVIDER_NAME.title()))
+        ids = [entry["id"] for entry in entries
+               if isinstance(entry, dict) and isinstance(entry.get("id"), str)]
+        return sorted(dict.fromkeys(ids), key=str.casefold)
+
+    def _models_from_names(self, payload: Dict, field: str = "models", strip_prefix: str = "") -> List[str]:
+        entries = payload.get(field)
+        if not isinstance(entries, list):
+            raise ProviderError("{} returned an unexpected model list.".format(self.PROVIDER_NAME.title()))
+        names = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            value = entry.get("name") or entry.get("id") or entry.get("model")
+            if not isinstance(value, str):
+                continue
+            names.append(value[len(strip_prefix):] if strip_prefix and value.startswith(strip_prefix) else value)
+        return sorted(dict.fromkeys(names), key=str.casefold)
 
 
 class GeminiProvider(BaseProvider):
@@ -174,6 +214,10 @@ class GeminiProvider(BaseProvider):
 
     def headers(self) -> Dict[str, str]:
         return {"x-goog-api-key": get_credential(self.PROVIDER_NAME)}
+
+    def list_models(self) -> List[str]:
+        data = self._get(self.base_url, "pageSize=1000")
+        return self._models_from_names(data, "models", strip_prefix="models/")
 
 
 class OpenAIProvider(BaseProvider):
@@ -195,9 +239,15 @@ class OpenAIProvider(BaseProvider):
     def headers(self) -> Dict[str, str]:
         return {"Authorization": "Bearer " + get_credential(self.PROVIDER_NAME)}
 
+    def list_models(self) -> List[str]:
+        return self._models_from_openai_shape(self._get("models"))
+
 
 class OllamaProvider(BaseProvider):
     PROVIDER_NAME = "ollama"
+
+    def list_models(self) -> List[str]:
+        return self._models_from_names(self._get("api/tags"), "models")
 
     def generate(self, prompt: str, max_tokens: int) -> str:
         endpoint = "api/chat"
@@ -237,6 +287,9 @@ class AnthropicProvider(BaseProvider):
             "anthropic-version": "2023-06-01",
         }
 
+    def list_models(self) -> List[str]:
+        return self._models_from_openai_shape(self._get("models", "limit=1000"))
+
 
 class GroqProvider(BaseProvider):
     PROVIDER_NAME = "groq"
@@ -259,6 +312,9 @@ class GroqProvider(BaseProvider):
     def headers(self) -> Dict[str, str]:
         return {"Authorization": "Bearer " + get_credential(self.PROVIDER_NAME)}
 
+    def list_models(self) -> List[str]:
+        return self._models_from_openai_shape(self._get("models"))
+
 
 class DeepSeekProvider(BaseProvider):
     PROVIDER_NAME = "deepseek"
@@ -280,6 +336,9 @@ class DeepSeekProvider(BaseProvider):
 
     def headers(self) -> Dict[str, str]:
         return {"Authorization": "Bearer " + get_credential(self.PROVIDER_NAME)}
+
+    def list_models(self) -> List[str]:
+        return self._models_from_openai_shape(self._get("models"))
 
 
 class OpenRouterProvider(BaseProvider):
@@ -306,6 +365,9 @@ class OpenRouterProvider(BaseProvider):
             "HTTP-Referer": "https://github.com/Error404-uv/commitron",
             "X-Title": "commitron",
         }
+
+    def list_models(self) -> List[str]:
+        return self._models_from_openai_shape(self._get("models"))
 
 
 def create_provider(name: str, model: str = "", base_url: str = "") -> AIProvider:

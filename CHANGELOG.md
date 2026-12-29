@@ -2,6 +2,9 @@
 
 ## 1.0.0rc6 — Provider correctness and repository cleanup
 
+- **New `commitron models` command.** Lists every model the configured credential can use, asked of the provider directly rather than read from a baked-in catalogue, so regional, beta and subscription-only models appear without a release. `--filter TEXT` narrows a long list, `--provider NAME` queries another provider, and `--set` prompts for a number or an exact ID and saves it. Each provider is queried in its own dialect (`/v1/models`, Gemini's `models` endpoint with a header key, Ollama's `/api/tags`) and a rejected key surfaces the provider's message instead of an empty list.
+- Fixed a command-registration drift: `main()` kept a hardcoded copy of the command names, so any newly added command was folded into `commit` and failed with `unrecognized arguments`. The list is now derived from the parser.
+
 - **Anthropic requests were broken.** The default model, `claude-3-haiku-20240307`, was retired upstream on 2026-04-20, so every Anthropic call returned 404. The default is now `claude-haiku-5-5` (active, retirement not sooner than 2027-10-07).
 - **Anthropic payloads no longer send sampling parameters.** Anthropic removed `temperature`, `top_p`, and `top_k` for current models, and earlier API versions return 400 when a non-default value is sent to Claude 4.7 and later. The adapter omits them and relies on Anthropic's defaults; a regression test asserts none are present.
 - Model IDs can be retired at any time. `docs/providers.md` now explains that a retired ID fails hard instead of falling back, and how to check and change it. Any model the provider publishes can be selected with `commitron config set model <id>`.

@@ -6,9 +6,11 @@ import sys
 from pathlib import Path
 from typing import List
 
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
+from rich.table import Table
 from rich.text import Text
 
 from . import __version__
@@ -19,7 +21,8 @@ from .git_ops import (GitError, branches, commit, create_branch, current_branch,
                       staged_diff, status_porcelain, switch_branch, unstaged_diff, repository_root,
                       worktree_changes, stage_paths)
 from .safety import find_secret_warnings
-from .credentials import (CredentialError, credential_status, set_credential, delete_credential, PROVIDER_ENV)
+from .credentials import (CredentialError, credential_status, get_credential, set_credential,
+                          delete_credential, PROVIDER_ENV)
 from .config import (config_path, load_config, save_config, load_project_convention,
                      save_project_convention, list_profiles, save_profile, use_profile, delete_profile)
 
@@ -61,6 +64,16 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("menu", help="Open the interactive terminal menu")
     sub.add_parser("status", help="Show Git status and current branch")
     sub.add_parser("doctor", help="Check environment health: Git, config, credentials, provider reachability")
+    models_parser = sub.add_parser(
+        "models", help="List the models your API key can use, and optionally pick one")
+    models_parser.add_argument(
+        "--provider", help="Provider to query (default: the configured provider)")
+    models_parser.add_argument(
+        "--filter", dest="filter_text", default="", metavar="TEXT",
+        help="Only show model IDs containing TEXT")
+    models_parser.add_argument(
+        "--set", action="store_true", dest="choose",
+        help="Prompt for a model from the list and save it")
     sub.add_parser("stage", help="Interactively stage only selected changed paths")
     diff_parser = sub.add_parser("diff", help="Show a Git diff")
     diff_parser.add_argument("--unstaged", action="store_true", help="Show unstaged working-tree changes")
@@ -256,6 +269,101 @@ def _doctor_command() -> int:
     return 0
 
 
+def _models_command(args) -> int:
+    """List the models the configured credential can use, and optionally save one."""
+    from .providers import (PROVIDERS, DEFAULT_MODELS, PROVIDER_KEY_VARS, ProviderError,
+                            create_provider)
+
+    cfg = load_config()
+    requested = (getattr(args, "provider", None) or "").strip().lower()
+    provider = requested or cfg.get("provider", "gemini")
+    if provider not in PROVIDERS:
+        console.print(Text("Unknown provider '{}'. Choose one of: {}.".format(
+            provider, ", ".join(sorted(PROVIDERS))), style="red"))
+        return 1
+
+    active = provider == cfg.get("provider")
+    model = cfg.get("model", "") if active else ""
+    base_url = cfg.get("base_url", "") if active else ""
+
+    key_env = PROVIDER_KEY_VARS.get(provider, "")
+    if key_env and not get_credential(provider):
+        console.print(Text(
+            "No {} API key found. Set {} or save one with 'commitron auth set {}'.".format(
+                provider, key_env, provider), style="red"))
+        return 1
+
+    adapter = create_provider(provider, model, base_url)
+    with console.status("Querying {} for available models...".format(provider), spinner="dots"):
+        try:
+            available = adapter.list_models()
+        except ProviderError as exc:
+            console.print(Text("Could not list models: {}".format(exc), style="red"))
+            return 1
+
+    if not available:
+        console.print(Text("{} returned no models for this credential.".format(
+            provider.title()), style="yellow"))
+        return 1
+
+    needle = (getattr(args, "filter_text", "") or "").strip().lower()
+    shown = [name for name in available if needle in name.lower()] if needle else available
+    if not shown:
+        console.print(Text("No model matches '{}' ({} available).".format(
+            getattr(args, "filter_text", ""), len(available)), style="yellow"))
+        console.print(Text("Run 'commitron models' to see them all.", style="dim"))
+        return 1
+
+    current = (cfg.get("model", "") if active else "") or DEFAULT_MODELS.get(provider, "")
+    default_model = DEFAULT_MODELS.get(provider, "")
+    table = Table(title="{} models ({})".format(provider.title(), len(shown)),
+                  header_style="bold", box=box.SIMPLE, show_edge=False, title_justify="left")
+    table.add_column("#", justify="right", style="dim", width=4, no_wrap=True)
+    table.add_column("Model", no_wrap=False)
+    table.add_column("", width=10, no_wrap=True)
+    for index, name in enumerate(shown, 1):
+        if name == current:
+            mark = Text("current", style="green bold")
+        elif name == default_model:
+            mark = Text("default", style="dim")
+        else:
+            mark = Text("")
+        table.add_row(str(index), name, mark)
+    console.print(table)
+
+    if not getattr(args, "choose", False):
+        console.print(Text(
+            "Save one with 'commitron config set model <id>', or re-run with --set to pick here.",
+            style="dim"))
+        return 0
+
+    if not sys.stdin.isatty():
+        console.print(Text("--set needs an interactive terminal.", style="red"))
+        return 1
+
+    choice = Prompt.ask("Model number, or an exact model ID (blank to cancel)", default="").strip()
+    if not choice:
+        console.print(Text("Cancelled.", style="yellow"))
+        return 0
+    if choice.isdigit():
+        index = int(choice)
+        if not 1 <= index <= len(shown):
+            console.print(Text("Out of range.", style="red"))
+            return 1
+        chosen = shown[index - 1]
+    else:
+        chosen = choice
+
+    updated = dict(cfg)
+    updated["provider"] = provider
+    updated["model"] = chosen
+    if not active:
+        updated["base_url"] = ""
+    save_config(updated)
+    console.print(Text("Saved: provider {}, model {}.".format(provider, chosen), style="green"))
+    return 0
+
+
 def _manage_profiles_menu() -> int:
     """Interactively save, apply, and delete named provider profiles."""
     while True:
@@ -342,7 +450,15 @@ def _interactive_menu() -> int:
 def main(argv=None) -> int:
     parser = _parser()
     raw_args = list(sys.argv[1:] if argv is None else argv)
-    known_commands = {"auth", "menu", "commit", "status", "stage", "diff", "history", "branch", "explain", "files", "config", "split", "convention", "git-help", "doctor"}
+    # Derive the command list from the parser itself. A hardcoded copy silently
+    # drifts every time a command is added: an unknown first token is folded into
+    # `commit` and the new command then fails with "unrecognized arguments".
+    known_commands = {
+        choice
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+        for choice in action.choices
+    }
     # Keep the original convenient default: options without a subcommand mean `commit`.
     if not raw_args:
         raw_args = ["commit"]
@@ -358,6 +474,8 @@ def main(argv=None) -> int:
             return _interactive_menu()
         if command == "doctor":
             return _doctor_command()
+        if command == "models":
+            return _models_command(args)
         if command == "auth":
             if args.auth_action == "status":
                 for provider in _auth_providers() + ["ollama"]:

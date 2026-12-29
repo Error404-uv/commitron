@@ -189,6 +189,47 @@ Requires `pip install "commitron[secure-store]"`. Environment variables take
 precedence over the keychain. Only Gemini, OpenAI, Anthropic, Groq, DeepSeek,
 and OpenRouter can store a key.
 
+## models
+
+List every model your credential can use, straight from the provider.
+
+```
+commitron models [--provider NAME] [--filter TEXT] [--set]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--provider` | Query a different provider than the configured one |
+| `--filter` | Only show IDs containing TEXT, case-insensitive |
+| `--set` | Prompt for a number or an exact ID, then save it |
+
+This is not a catalogue baked into Commitron. The list is whatever the provider
+returns for your key, so subscription-only, regional, and brand-new models appear
+without a release.
+
+```console
+$ commitron models --provider groq --filter coder
+ Groq models (2)
+ #   Model
+ 1   qwen-2.5-coder-32b
+ 2   qwen-2.5-coder-32b-instruct
+
+Save one with 'commitron config set model <id>', or re-run with --set to pick here.
+```
+
+Each provider is asked in its own dialect: `/v1/models` for OpenAI, Groq, DeepSeek,
+OpenRouter and Anthropic; the Gemini `models` endpoint with the key in a header;
+`/api/tags` for Ollama. A rejected key surfaces the provider's own message instead
+of an empty list. The current model is marked in the table.
+
+Pick interactively:
+
+```console
+$ commitron models --set
+Model number, or an exact model ID (blank to cancel): 2
+Saved: provider groq, model qwen-2.5-coder-32b-instruct.
+```
+
 ## doctor
 
 ```bash

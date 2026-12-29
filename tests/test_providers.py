@@ -275,3 +275,173 @@ def test_config_rejects_unknown_provider(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "config_path", lambda: tmp_path / "config.json")
     with pytest.raises(ValueError, match="Unsupported provider"):
         config.save_config({"provider": "not-a-provider"})
+
+
+# ---------------------------------------------------------------------------
+# `commitron models` - listing what the configured credential can actually use
+# ---------------------------------------------------------------------------
+def _models_env(monkeypatch, tmp_path, provider, model=""):
+    from commitron import cli
+
+    monkeypatch.setattr(cli, "config_path", lambda: tmp_path / "config.json")
+    monkeypatch.setattr(cli, "load_config",
+                        lambda: {"provider": provider, "model": model, "base_url": ""})
+    return cli
+
+
+def _fake_listing(monkeypatch, payload, captured=None):
+    captured = captured if captured is not None else {}
+
+    def fake(url, body, headers, method="POST"):
+        captured["url"] = url
+        captured["body"] = body
+        captured["method"] = method
+        captured["headers"] = headers
+        return payload
+
+    monkeypatch.setattr("commitron.providers._request_json", fake)
+    return captured
+
+
+def test_models_lists_openai_models(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    captured = _fake_listing(monkeypatch, {"data": [{"id": "gpt-4.1"}, {"id": "gpt-4.1-mini"}]})
+
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    assert "gpt-4.1-mini" in out and "gpt-4.1" in out
+    assert captured["url"] == "https://api.openai.com/v1/models"
+    assert captured["method"] == "GET"
+    assert captured["body"] is None                      # a listing must not send a body
+    assert captured["headers"]["Authorization"] == "Bearer sk-test"
+
+
+def test_models_gemini_strips_the_models_prefix(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "gm-test")
+    captured = _fake_listing(monkeypatch, {"models": [
+        {"name": "models/gemini-2.5-flash"}, {"name": "models/gemini-2.5-pro"}]})
+
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    assert "gemini-2.5-flash" in out
+    assert "models/models/" not in out                   # prefix stripped for usability
+    assert "pageSize=1000" in captured["url"]
+    assert captured["headers"]["x-goog-api-key"] == "gm-test"
+
+
+def test_models_anthropic_requests_a_large_page(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant")
+    captured = _fake_listing(monkeypatch, {"data": [{"id": "claude-haiku-5-5"}]})
+
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    assert "claude-haiku-5-5" in out
+    assert captured["url"] == "https://api.anthropic.com/v1/models?limit=1000"
+    assert captured["headers"]["anthropic-version"]
+
+
+def test_models_ollama_reads_local_tags(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "ollama")
+    captured = _fake_listing(monkeypatch, {"models": [{"name": "qwen2.5-coder:7b"}]})
+
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    assert "qwen2.5-coder:7b" in out
+    assert captured["url"] == "http://localhost:11434/api/tags"
+
+
+def test_models_filter_narrows_the_list(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk")
+    _fake_listing(monkeypatch, {"data": [{"id": "llama-3.3-70b-versatile"},
+                                         {"id": "whisper-large-v3"}]})
+
+    assert cli.main(["models", "--filter", "llama"]) == 0
+    out = capsys.readouterr().out
+    assert "llama-3.3-70b-versatile" in out
+    assert "whisper-large-v3" not in out
+
+
+def test_models_reports_a_missing_key(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "groq")
+    monkeypatch.setattr(cli, "get_credential", lambda provider: "")
+
+    assert cli.main(["models"]) == 1
+    out = capsys.readouterr().out
+    # Output is wrapped by the console, so assert on tokens not on a phrase.
+    assert "GROQ_API_KEY" in out
+    assert "auth set" in out
+
+
+def test_models_surfaces_a_listing_error(monkeypatch, capsys, tmp_path):
+    from commitron.providers import ProviderError
+
+    cli = _models_env(monkeypatch, tmp_path, "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+
+    def boom(*args, **kwargs):
+        raise ProviderError("AI provider returned HTTP 401: invalid key")
+
+    monkeypatch.setattr("commitron.providers._request_json", boom)
+    assert cli.main(["models"]) == 1
+    assert "401" in capsys.readouterr().out
+
+
+def test_models_set_saves_the_picked_model(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    _fake_listing(monkeypatch, {"data": [{"id": "a-model"}, {"id": "b-model"}]})
+
+    saved = {}
+    monkeypatch.setattr(cli, "save_config", lambda cfg: saved.update(cfg))
+
+    class FakeStdin:
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr(cli.sys, "stdin", FakeStdin())
+    monkeypatch.setattr(cli.Prompt, "ask", staticmethod(lambda *a, **k: "2"))
+
+    assert cli.main(["models", "--set"]) == 0
+    assert saved["model"] == "b-model"
+    assert saved["provider"] == "openai"
+
+
+def test_models_set_accepts_an_exact_model_id(monkeypatch, capsys, tmp_path):
+    cli = _models_env(monkeypatch, tmp_path, "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    _fake_listing(monkeypatch, {"data": [{"id": "a-model"}]})
+
+    saved = {}
+    monkeypatch.setattr(cli, "save_config", lambda cfg: saved.update(cfg))
+
+    class FakeStdin:
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr(cli.sys, "stdin", FakeStdin())
+    monkeypatch.setattr(cli.Prompt, "ask", staticmethod(lambda *a, **k: "gpt-4.1"))
+    assert cli.main(["models", "--set"]) == 0
+    assert saved["model"] == "gpt-4.1"
+
+
+def test_models_is_a_real_subcommand():
+    """Guard against the known_commands drift bug.
+
+    The command list used to be a hardcoded set in main(). A command missing from
+    it was folded into `commit`, so `commitron models` failed with
+    'unrecognized arguments'. Deriving the set from the parser removes the class
+    of bug; this asserts models is registered and parses as itself.
+    """
+    import argparse
+    from commitron import cli
+
+    parser = cli._parser()
+    subparsers = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)][0]
+    assert "models" in subparsers.choices
+    assert parser.parse_args(["models"]).command == "models"
+    assert parser.parse_args(["models", "--filter", "x"]).filter_text == "x"
+    assert parser.parse_args(["models", "--set"]).choose is True

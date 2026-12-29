@@ -41,6 +41,9 @@ commitron doctor                # verify Git, config, credentials, network
 ## What's new in 1.0.0rc6
 
 - **Anthropic requests were broken**: the default model had been retired upstream, so calls returned 404. The default is now a current model, and the adapter no longer sends sampling parameters that current Claude models reject.
+- **New `commitron models`**: lists every model your own API key can use, straight
+  from the provider, with `--filter` to narrow and `--set` to pick and save. The
+  list is live, so beta and subscription-only models show up without a release.
 - Anyone with their own key can pick any model that provider publishes:
   `commitron config set model <id>`. There is no allow-list — the default is only a starting point.
 - Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`, `setup.cfg`,
@@ -107,10 +110,16 @@ Any of these can be set via environment variable, saved in the OS keychain (`com
 
 ```bash
 commitron config set provider groq
+commitron models                 # every model your own key can use
+commitron models --set           # pick one from that list and save it
 commitron config set model llama-3.3-70b-versatile
 commitron config show
 commitron config wizard          # interactive setup
 ```
+
+The model list is live — it comes from the provider, for your credential, so
+beta, regional, and subscription-only models appear without a Commitron release.
+Any model ID works; nothing is restricted to a built-in catalogue.
 
 Every provider, its default model, free tier, and key name lives in
 [docs/providers.md](docs/providers.md). Nothing else is required to switch.
