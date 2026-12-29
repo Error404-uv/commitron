@@ -220,11 +220,14 @@ class AnthropicProvider(BaseProvider):
                 "No Anthropic API key found. Set ANTHROPIC_API_KEY or save one with 'commitron auth set anthropic'."
             )
         endpoint = "messages"
+        # Deliberately no temperature/top_p/top_k. Anthropic removed sampling
+        # parameters for current models: on API version 2026-10-21 they are gone,
+        # and earlier versions return 400 when a non-default value is sent to
+        # Claude 4.7 and later. Anthropic's own defaults suit commit messages.
         payload = {
             "model": self.model or "claude-haiku-5-5",
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,
-            "temperature": 0.35,
         }
         return self._request(endpoint, payload)
 

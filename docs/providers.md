@@ -9,6 +9,27 @@ commitron config show
 commitron doctor        # verifies the key and endpoint for the active provider
 ```
 
+## Any model you want
+
+The defaults below are starting points, not limits. Commitron sends whatever model
+ID you configure, so anything the provider publishes works:
+
+```bash
+commitron config set model claude-sonnet-5-6        # Anthropic
+commitron config set model gpt-4.1                 # OpenAI
+commitron config set model openai/gpt-4o           # OpenRouter slug
+commitron config set model qwen2.5-coder:14b       # Ollama tag
+commitron config set model ""                      # back to the provider default
+```
+
+There is no allow-list and no validation against a hardcoded catalogue: a model
+that exists at the provider is a model you can use. `commitron doctor` confirms
+the endpoint answers, and `--verbose` prints the model actually sent.
+
+Model IDs do get retired. A retired ID fails with HTTP 404 rather than falling
+back, so if a request suddenly stops working, check the provider's model list and
+set a current one. See [Model IDs go stale](#model-ids-go-stale).
+
 ## At a glance
 
 | Provider | `provider` | Key environment variable | Default model | Free tier |

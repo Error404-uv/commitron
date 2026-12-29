@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0rc6 — Provider correctness and repository cleanup
+
+- **Anthropic requests were broken.** The default model, `claude-3-haiku-20240307`, was retired upstream on 2026-04-20, so every Anthropic call returned 404. The default is now `claude-haiku-5-5` (active, retirement not sooner than 2027-10-07).
+- **Anthropic payloads no longer send sampling parameters.** Anthropic removed `temperature`, `top_p`, and `top_k` for current models, and earlier API versions return 400 when a non-default value is sent to Claude 4.7 and later. The adapter omits them and relies on Anthropic's defaults; a regression test asserts none are present.
+- Model IDs can be retired at any time. `docs/providers.md` now explains that a retired ID fails hard instead of falling back, and how to check and change it. Any model the provider publishes can be selected with `commitron config set model <id>`.
+- Provider documentation still described a three-provider era in five places: the requirements bullet, the `auth` examples, the key-precedence note, the environment variable list, and the per-provider model override list. All corrected.
+- Replaced the duplicated "Choose an AI provider" README section with one accurate section that defers to `docs/providers.md`.
+- Packaging is `pyproject.toml` plus `MANIFEST.in` only: `setup.cfg`, `setup.py`, and `requirements.txt` are removed, so the version and dependency list have a single source of truth.
+- Removed the legacy `smart_commit.py` entry point and its two tests. The `commitron` console script has been the supported entry point since 1.0.0rc1.
+
 ## 1.0.0rc5 — Doctor output rendering fix
 
 - Fix `commitron doctor` output: status markers now use styled text spans instead of embedded Rich markup, so piped/non-TTY output shows clean `OK` / `FAIL` instead of raw `[green]OK[/green]` tags. Also prevents markup injection from the detail column (config paths, Git version strings).

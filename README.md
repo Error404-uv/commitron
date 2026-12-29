@@ -38,10 +38,14 @@ commitron doctor                # verify Git, config, credentials, network
 
 
 
-## What's new in 1.0.0rc5
+## What's new in 1.0.0rc6
 
-- Fix `commitron doctor` output rendering: status markers now render as clean `OK` / `FAIL` in piped/non-TTY output instead of raw markup tags.
-- `commitron doctor`, `commitron config path`, multi-provider support, retries with backoff, and `--verbose` diagnostics all shipped in this release line.
+- **Anthropic requests were broken**: the default model had been retired upstream, so calls returned 404. The default is now a current model, and the adapter no longer sends sampling parameters that current Claude models reject.
+- Anyone with their own key can pick any model that provider publishes:
+  `commitron config set model <id>`. There is no allow-list — the default is only a starting point.
+- Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`, `setup.cfg`,
+  `requirements.txt`, and the legacy `smart_commit.py` entry point are gone.
+- Provider docs corrected where they still described three providers.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history, or the
 [releases page](https://github.com/Error404-uv/commitron/releases) for notes per tag.

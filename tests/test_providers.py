@@ -35,6 +35,11 @@ def test_anthropic_request_uses_messages_endpoint(monkeypatch):
     assert captured["headers"]["x-api-key"] == "sk-ant-test"
     assert captured["headers"]["anthropic-version"] == "2023-06-01"
     assert captured["payload"]["model"] == "claude-haiku-5-5"
+    # Anthropic rejects non-default sampling parameters on Claude 4.7+, so the
+    # request must not carry any of them.
+    for param in ("temperature", "top_p", "top_k"):
+        assert param not in captured["payload"], param
+    assert captured["payload"]["max_tokens"] > 0
 
 
 def test_anthropic_missing_key_raises_provider_error(monkeypatch):
