@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="128" height="128" role="img" aria-labelledby="ttl">
+  <title id="ttl">Commitron</title>
+  <defs>
+    <linearGradient id="commit" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="50%" stop-color="#FFC53D"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- branch leaving the commit node -->
+  <path d="M128 102 C 150 84, 168 70, 186 56"
+        stroke="#60A5FA" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.65"/>
+  <circle cx="192" cy="50" r="12" fill="#60A5FA" opacity="0.8"/>
+
+  <!-- main history line -->
+  <line x1="22" y1="150" x2="234" y2="150"
+        stroke="#60A5FA" stroke-width="12" stroke-linecap="round" opacity="0.65"/>
+  <circle cx="34" cy="150" r="15" fill="#60A5FA" opacity="0.8"/>
+  <circle cx="222" cy="150" r="15" fill="#60A5FA" opacity="0.8"/>
+
+  <!-- the commit itself -->
+  <circle cx="128" cy="150" r="47" fill="url(#commit)" stroke="#FDBA74" stroke-width="4"/>
+  <path d="M140 111 L110 155 H126 L115 190 L146 145 H130 Z" fill="#0D1117"/>
+</svg>

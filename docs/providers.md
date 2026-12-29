@@ -1,0 +1,158 @@
+# Providers
+
+Commitron speaks to seven providers. All are configured the same way, so
+switching is one command.
+
+```bash
+commitron config set provider <name>
+commitron config show
+commitron doctor        # verifies the key and endpoint for the active provider
+```
+
+## At a glance
+
+| Provider | `provider` | Key environment variable | Default model | Free tier |
+| --- | --- | --- | --- | --- |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-2.5-flash` | Yes |
+| OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4.1-mini` | Paid |
+| Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | `claude-3-haiku-20240307` | Limited |
+| Groq | `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | Yes |
+| DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` | Yes |
+| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` | Yes (credit) |
+| Ollama | `ollama` | *none* | `qwen2.5-coder:7b` | Local, free |
+
+Only Gemini, OpenAI, Anthropic, Groq, DeepSeek, and OpenRouter need an API key.
+`commitron auth set` accepts exactly those six; Ollama has nothing to store.
+
+## Gemini
+
+```bash
+export GEMINI_API_KEY="..."        # https://aistudio.google.com/app/apikey
+commitron config set provider gemini
+```
+
+Free tier with a daily quota. Good default: fast, cheap, competent at commit
+messages.
+
+## OpenAI
+
+```bash
+export OPENAI_API_KEY="..."
+commitron config set provider openai
+commitron config set model gpt-4.1-mini
+```
+
+Anything available to your account works as a model name.
+
+## Anthropic
+
+```bash
+export ANTHROPIC_API_KEY="..."
+commitron config set provider anthropic
+commitron config set model claude-3-haiku-20240307
+```
+
+Uses the Messages API with the required `anthropic-version` header.
+
+## Groq
+
+```bash
+export GROQ_API_KEY="..."          # https://console.groq.com
+commitron config set provider groq
+```
+
+Very fast inference on open-weight models. If you want a free, snappy setup,
+start here.
+
+## DeepSeek
+
+```bash
+export DEEPSEEK_API_KEY="..."
+commitron config set provider deepseek
+```
+
+Useful for code-adjacent work; `deepseek-chat` is the default.
+
+## OpenRouter
+
+```bash
+export OPENROUTER_API_KEY="..."    # https://openrouter.ai/keys
+commitron config set provider openrouter
+commitron config set model anthropic/claude-3.5-sonnet
+```
+
+One key, many models. Any model slug OpenRouter publishes can be set with
+`config set model`. Commitron sends `HTTP-Referer` and `X-Title` for
+attribution.
+
+## Ollama (local)
+
+```bash
+ollama pull qwen2.5-coder:7b
+commitron config set provider ollama
+commitron config set model qwen2.5-coder:7b
+```
+
+Nothing leaves your machine. A coding model gives the best commit messages.
+Local endpoints default to a single retry attempt instead of three, since a
+connection failure to a local daemon is rarely transient.
+
+## Credential precedence
+
+For each request Commitron resolves the key in this order:
+
+1. The provider's environment variable
+2. The value saved in the OS keychain (`commitron auth set <provider>`)
+3. Fail with a message naming both options
+
+Keys are never written to Commitron's JSON config or profile files. Inspect what
+is configured, without revealing secrets:
+
+```bash
+commitron auth status
+```
+
+## Custom endpoints
+
+Any provider's base URL can be overridden, for a proxy, a gateway, or a
+self-hosted model:
+
+```bash
+commitron config set base_url https://my-gateway.internal/v1
+```
+
+Rules:
+
+- `https://` is required for anything other than `localhost`/`127.0.0.1`
+- Query strings and fragments are rejected
+- HTTP redirects are never followed, so credentials cannot be forwarded
+
+Reset with `commitron config set base_url ""`.
+
+## Profiles
+
+Keep several setups side by side and switch instantly:
+
+```bash
+commitron config profile save work
+commitron config profile save local-ollama
+commitron config profile list
+commitron config profile use local-ollama
+```
+
+Profiles store provider, model, and base URL only — never keys.
+
+## Retries and timeouts
+
+Transient failures (HTTP 429, 5xx, timeouts, malformed responses) are retried
+with exponential backoff.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `COMMITRON_RETRY_COUNT` | 3 (1 for localhost) | Attempts per request |
+| `COMMITRON_RETRY_DELAY` | `1.0` | Base delay in seconds, doubled per attempt |
+
+Client errors other than 429 (bad key, unknown model) fail immediately — retrying
+them cannot help. Use `--verbose` to see each attempt.
+
+Requests time out after 90 seconds and responses are capped at 2 MB.

@@ -1,0 +1,228 @@
+# CLI reference
+
+Every command, every flag. `commitron <command> --help` prints the same
+information in your terminal.
+
+## Global
+
+```
+commitron [--version] [--help] [<command>] [<command options>]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--version` | Print the version and exit |
+| `-h`, `--help` | Show help |
+
+Running `commitron` with no command is treated as `commitron commit`.
+
+`--verbose` / `-v` is available on every command that talks to a model. It
+prints the provider, the model, an estimated request size, and each retry
+attempt.
+
+## commit
+
+Generate commit messages from the staged diff.
+
+```
+commitron commit [--dry-run] [--style {conventional,gitmoji,plain}]
+                 [--count N] [-y|--yes] [--allow-secrets] [-v]
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--dry-run` | off | Show the chosen message; never create a commit |
+| `--style` | `conventional` | `conventional`, `gitmoji`, or `plain` |
+| `--count` | 3 | Number of candidate messages, 1–5 |
+| `-y`, `--yes` | off | Skip the final confirmation and commit the first suggestion |
+| `--allow-secrets` | off | Skip the heuristic secret warning |
+| `-v`, `--verbose` | off | Print provider, model, size, and retry attempts |
+
+Examples:
+
+```bash
+commitron commit
+commitron commit --style gitmoji --count 5
+commitron commit --dry-run
+commitron commit -y            # straight to a commit with option 1
+```
+
+Large diffs are split into ordered chunks, summarised, then combined. Diffs
+beyond the safe chunk limit are refused **before** anything is sent. An
+unusually large diff triggers an explicit confirmation because multi-chunk
+analysis costs more provider quota.
+
+Commitron never stages anything. If nothing is staged you get a message telling
+you so, not a `git add`.
+
+## explain
+
+Explain the staged changes in plain English.
+
+```
+commitron explain [--unstaged] [--allow-secrets] [-v]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--unstaged` | Explain working-tree changes instead of staged ones |
+| `--allow-secrets` | Skip the heuristic secret warning |
+
+The model is asked for purpose, file-level changes, risks, and sensible tests,
+and is told not to claim behaviour the diff does not show.
+
+## split
+
+Suggest logical commit groups from staged files. Suggests only — it does not
+stage, unstage, or commit.
+
+```
+commitron split [--style {conventional,gitmoji,plain}] [--allow-secrets] [-v]
+```
+
+Requires at least two staged files. Every staged path must appear in exactly one
+group; a response that omits, duplicates, or invents a path is rejected.
+
+## stage
+
+Interactively stage whole files, one selection at a time.
+
+```
+commitron stage
+```
+
+Prints every changed and untracked path with a number, then stages only what you
+list. Whole files, not individual hunks. `c` cancels.
+
+## diff / files / status
+
+```bash
+commitron diff                 # staged diff
+commitron diff --unstaged      # working-tree diff
+commitron diff --stat          # compact change summary
+commitron files                # staged paths
+commitron files --unstaged     # changed paths in the working tree
+commitron status               # branch plus short status
+```
+
+## history
+
+```bash
+commitron history              # last 10 commits
+commitron history -n 25        # last 25
+commitron history --analyze    # AI summary of recent commits
+```
+
+`--analyze` sends commit subjects and bodies only, and asks for explicit
+confirmation first. It is limited to 100 commits per request.
+
+## branch
+
+```bash
+commitron branch                        # list branches
+commitron branch create feat/login      # create and switch
+commitron branch switch main            # switch
+commitron branch suggest -d "add OAuth login"
+```
+
+Names are validated with `git check-ref-format --branch` before anything runs, so
+an option-like or malformed name cannot reach Git as a flag. `suggest` only
+prints a name; it never creates the branch.
+
+## git-help
+
+Explain a Git error and suggest safe diagnostics.
+
+```bash
+commitron git-help --error "fatal: not a git repository"
+commitron git-help --error "..." --context "running git rebase -i"
+```
+
+The prompt instructs the model not to recommend destructive commands as routine
+fixes and never to execute anything. Confirmation is required before the error
+text is sent.
+
+## convention
+
+Repository-specific commit guidance, stored in `.commitron.json`.
+
+```bash
+commitron convention set "Use the ticket ID then an imperative summary"
+commitron convention show
+commitron convention clear
+```
+
+When a convention exists, generated messages follow it and generic style
+validation steps aside.
+
+## config
+
+```bash
+commitron config show              # effective settings and file path
+commitron config path              # just the path
+commitron config set provider groq
+commitron config set model llama-3.3-70b-versatile
+commitron config set base_url https://gateway.internal/v1
+commitron config wizard            # interactive setup
+```
+
+### config profile
+
+```bash
+commitron config profile list
+commitron config profile save work
+commitron config profile use work
+commitron config profile delete work
+```
+
+Profiles contain provider, model, and base URL. Never keys.
+
+## auth
+
+```bash
+commitron auth status              # per-provider credential state
+commitron auth set groq            # prompts, input not echoed
+commitron auth delete groq
+```
+
+Requires `pip install "commitron[secure-store]"`. Environment variables take
+precedence over the keychain. Only Gemini, OpenAI, Anthropic, Groq, DeepSeek,
+and OpenRouter can store a key.
+
+## doctor
+
+```bash
+commitron doctor
+```
+
+Checks Python version, Git executable, repository detection, config validity,
+the active provider's credential, and endpoint reachability. Exits non-zero if
+any check fails.
+
+## menu
+
+```bash
+commitron menu
+```
+
+Guided terminal menu covering status, diff, commit, explain, history, settings,
+and profiles. Menu actions call the same handlers and keep the same
+confirmations.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success, or a deliberate cancel |
+| 1 | Nothing to do, an AI/provider error, or a failed check |
+| 2 | Invalid argument |
+| 130 | Interactive input closed unexpectedly |
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` | Provider keys |
+| `COMMITRON_PROVIDER`, `COMMITRON_MODEL`, `COMMITRON_BASE_URL` | Override config for one session |
+| `COMMITRON_RETRY_COUNT`, `COMMITRON_RETRY_DELAY` | Retry behaviour |
+| `COMMITRON_VERBOSE` | `1` enables the same diagnostics as `--verbose` |

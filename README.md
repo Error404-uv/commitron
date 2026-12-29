@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo-light.svg" width="110" alt="Commitron">
+</picture>
+
 # ⚡ Commitron
 
 ### A safer, multi-provider AI Git assistant for your terminal
@@ -12,21 +17,18 @@
 
 <sub>Windows · macOS · Linux (Ubuntu, Debian, Fedora, Arch, Kali, Parrot OS)</sub>
 
+[**Getting started**](docs/getting-started.md) ·
+[**Providers**](docs/providers.md) ·
+[**CLI reference**](docs/cli-reference.md) ·
+[**Safety model**](docs/safety.md) ·
+[**Examples**](examples/) ·
+[**Troubleshooting**](docs/troubleshooting.md)
+
 </div>
 
+![Commitron generating three commit messages for a staged change, then creating the selected commit](docs/assets/demo.gif)
+
 Commitron assists with everyday Git workflows and uses an AI provider you choose to draft commit messages or explain changes. It works from staged or unstaged diffs; it can stage only paths you explicitly select with `commitron stage`, and it never silently stages files. It does not push, pull, reset, stash, or rewrite history.
-
-```console
-$ commitron commit
-
-╭─ Suggested commit messages ──────────────────────────────────╮
-│ 1. feat(auth): add JWT refresh token support                 │
-│ 2. feat(auth): renew expired tokens automatically           │
-│ 3. fix(auth): handle malformed refresh response             │
-╰──────────────────────────────────────────────────────────────╯
-Pick a number, e to edit, c to cancel (1): 1
-✔ Commit created successfully.
-```
 
 ```bash
 pip install commitron           # Python 3.11+
@@ -35,88 +37,14 @@ commitron doctor                # verify Git, config, credentials, network
 ```
 
 
+
 ## What's new in 1.0.0rc5
 
-- Fix `commitron doctor` output rendering: status markers now render as clean `OK` / `FAIL` in piped/non-TTY output instead of raw markup tags, and the detail column can no longer inject markup.
+- Fix `commitron doctor` output rendering: status markers now render as clean `OK` / `FAIL` in piped/non-TTY output instead of raw markup tags.
+- `commitron doctor`, `commitron config path`, multi-provider support, retries with backoff, and `--verbose` diagnostics all shipped in this release line.
 
-## What's new in 1.0.0rc4
-
-- Extend AI provider support: **Gemini, OpenAI, Ollama** plus new built-ins **Anthropic, Groq, DeepSeek, OpenRouter**. All are configurable via `commitron config set provider <name>`; their API keys are read from env vars or the OS keychain (`commitron auth set <name>`). Ollama needs no API key.
-- Make the provider registry extensible: new providers can be added via `register_provider(name, provider_class, key_env, default_model, default_url)` without editing core validation logic.
-- Add automatic retry on transient AI errors (HTTP 429 rate limits, 5xx server errors, timeouts). Retries use exponential backoff; configurable via `COMMITRON_RETRY_COUNT` (default 3) and `COMMITRON_RETRY_DELAY` (default 1.0s).
-- Add `--verbose` / `-v` to print provider, model, and request size when generating messages (now on `commit`, `explain`, `branch suggest`, `split`, `history --analyze`, `git-help`). In verbose mode, retries also print "attempt N/M" progress.
-- Add `commitron doctor` to diagnose the environment: Python version, Git availability, repository detection, config validity, credential status, and provider network reachability — with a pass/fail summary.
-- Add `commitron config path` to print the configuration file location.
-- Retry count now defaults to 1 for local providers (Ollama on localhost) and 3 for remote providers; override with `COMMITRON_RETRY_COUNT`.
-- Clarify `auth set`: Gemini, OpenAI, Anthropic, Groq, DeepSeek, and OpenRouter keys can be stored; Ollama needs no key.
-- Document cross-platform support (Windows, macOS, and all mainstream Linux distros) and universal `py3-none-any` wheel.
-
-## What's new in 1.0.0rc2
-
-- Replaced the old root `smart_commit.py` implementation with a compatibility shim to the maintained CLI; the legacy `git add .` behavior is no longer present in that entry point.
-- Validate Git branch names before creating or switching branches.
-- Harden custom API URL validation and block provider HTTP redirects to avoid forwarding credentials unexpectedly.
-- Limit provider responses to 2 MB and handle mixed text/non-text OpenAI response blocks safely.
-- Reject malformed project configuration files before overwriting them.
-- This is still a release candidate, not a stable 1.0 release. Hosted CI, live AI-provider, and native OS keychain verification are still outstanding.
-
-## What's new in 1.0.0rc1
-
-- Release-candidate build with reproducible coverage reporting and an 80% CI coverage threshold.
-- CI runs Ruff, pytest, coverage enforcement, and package builds across the configured Windows, Linux, and macOS matrix.
-- Interactive commands exit cleanly if terminal input closes unexpectedly.
-
-## What's new in 0.9.0
-
-- Added `commitron stage` for interactive whole-file staging of explicitly selected changed paths, including untracked files.
-- Added optional OS credential-manager support through `commitron[secure-store]` and `commitron auth`; environment variables take precedence and credentials are not stored in JSON.
-- Refuse known plaintext/fail/null keyring backends.
-- Fixed root-level pytest discovery for the `src/` layout.
-
-## What's new in 0.8.0
-
-- The interactive `commitron menu` now includes a real AI-profile manager: list, save, apply, and delete profiles without leaving the menu.
-- Replacing an existing profile through the menu requires confirmation.
-- Added automated tests for interactive profile-management flows, overwrite confirmation, empty-profile handling, and malformed configuration handling.
-- Configuration updates reject malformed existing setting types rather than silently dropping them.
-
-## What's new in 0.7.0
-
-- `commitron menu` opens a guided terminal menu for status, diff review, smart commit, change explanation, history, settings, and profile management. Menu actions call the same command handlers and retain their safety confirmations.
-- `commitron config wizard` interactively configures provider, model, and custom endpoint.
-- Named provider profiles can be saved, listed, applied, and deleted with `commitron config profile`. Profiles contain no API keys; credentials are read from environment variables or the optional OS credential manager.
-
-## What's new in 0.6.0
-
-- Added `commitron git-help --error "..."` to explain a pasted Git error and suggest safe diagnostic steps. The error and optional context are sent to the configured AI provider only after explicit confirmation; the assistant is instructed not to recommend destructive commands as routine fixes and does not execute commands.
-- Added `commitron history --analyze` to summarize recent commit subjects and bodies, identify recurring work areas, and distinguish observations from cautious inferences. Commit metadata is sent only after explicit confirmation.
-- Added structured Git history retrieval with bounded limits and tests for metadata parsing, prompt-injection handling, input limits, and confirmation gates.
-
-## What's new in 0.5.0
-
-- `commitron branch suggest --description "..."` asks the configured AI provider for a branch name, checks it with Git's branch-name validator, and refuses names that already exist. It only prints a suggestion; it never creates a branch.
-- `commitron split` analyzes staged tracked-file changes and suggests file-level logical commit groups with a message and rationale for each group. Every staged changed path must appear exactly once in a valid response. It never stages, unstages, or commits files.
-- `commitron convention set "..."` saves repository-specific commit-message guidance in `.commitron.json`; `show` displays it and `clear` removes it. Commit-message generation uses this guidance when present.
-- Added tests for AI branch-name validation, complete logical-group coverage, project conventions, and non-mutating CLI behavior.
-
-## What's new in 0.4.1
-
-- Validate AI-generated commit messages for the selected style, uniqueness, single-line format, 72-character subject length, and response count.
-- Separate Gemini, OpenAI, and Ollama implementations behind one provider adapter contract.
-- Process large diffs in ordered, lossless chunks instead of silently truncating them; refuse oversized diffs before sending any content.
-- Expand heuristic credential warnings for GitHub, GitLab, Slack, Stripe, npm, AWS, Google, private keys, and JWT-like values.
-- Render repository-controlled text and AI output as literal terminal text to prevent Rich markup interpretation.
-- The original CI matrix at that milestone targeted Python 3.11–3.13; the current workflow is documented under Requirements and Development.
-
-## What's new in 0.4.0
-
-- Provider adapters for **Google Gemini**, **OpenAI Chat Completions**, and **Ollama** local models.
-- `commitron explain` for a concise explanation of staged or unstaged tracked-file changes.
-- `commitron config` for per-user provider/model/base URL settings.
-- API keys can be read from environment variables or the optional OS credential manager; they are never written to config or profile files.
-- HTTPS is required for remote custom endpoints; plain HTTP is accepted only for local endpoints.
-- `files` and richer `diff` commands for reviewing staged or unstaged tracked-file changes.
-- Secret-pattern checks before sending diffs to an AI provider.
+See [CHANGELOG.md](CHANGELOG.md) for the full history, or the
+[releases page](https://github.com/Error404-uv/commitron/releases) for notes per tag.
 
 ## Requirements
 
@@ -350,27 +278,21 @@ commitron explain --unstaged      # unstaged tracked-file changes
 
 ## Privacy and safety
 
-- Commitron sends the selected diff to the configured AI provider when you run `commit`, `explain`, or `split`. `branch suggest` sends the task description and current branch names only after an explicit confirmation. Review all content first; code, project convention text, task details, and accidentally staged secrets may be disclosed to that provider.
-- The local secret detector checks a small set of patterns only. It can miss secrets and produce false positives; it is not a complete secret scanner.
-- API credentials are rejected if they contain control characters or exceed 4,096 characters before being stored or sent in provider headers. This is input hardening, not a substitute for keeping keys private.
-- Large diffs are split into ordered chunks and summarized before final generation. All chunks are included; Commitron refuses diffs beyond its safe chunk limit rather than silently omitting content. Multi-chunk analysis uses multiple AI requests and may consume more quota.
-- `--allow-secrets` disables the heuristic warning for diff and repository convention content in `commit` and `split`. Use it only after reviewing that content and deciding disclosure is acceptable.
-- API keys can be read from environment variables or an optional OS credential manager; they are never stored in Commitron's config or profile files.
-- Ollama runs locally by default, but a custom endpoint may send code elsewhere. Verify the endpoint you configure.
-- `files` and `diff` list tracked changes; `commitron stage` includes untracked files in its interactive selection. The staging command selects whole files, not individual hunks.
-- `history --analyze` sends recent commit metadata only after explicit confirmation. `git-help` sends the supplied error and context only after explicit confirmation. Neither command executes Git operations.
-- Branch creation and switching are explicit commands. AI branch suggestions do not create branches.
-- Logical commit grouping is file-level and advisory only; it cannot separate unrelated hunks inside one file and never changes the Git index.
-- Repository-specific convention text in `.commitron.json` is included in AI prompts. Review it before sharing the repository or sending diffs to a provider.
-- Commitron does not push, pull, reset, stash, or rewrite history.
+Commitron sends the diff you staged to the provider you configured. It never
+stages files for you, never pushes, and never rewrites history. Credentials live
+in environment variables or the OS keychain — never in Commitron's config files.
+Secret detection is a heuristic, not a scanner: what you stage is what gets sent.
+
+The [safety model](docs/safety.md) lists every guarantee, states exactly which
+command sends what, and names the limits worth knowing.
 
 ## Troubleshooting
 
-- **Not a Git repository:** change into your repository directory. `commitron config show` works outside a repository.
-- **No staged changes:** run `git status`, then use `commitron stage` to select intended whole files, or stage a path directly with `git add <path>`.
-- **Missing API key:** set the provider's environment variable in the same terminal session.
-- **Ollama connection refused:** ensure the Ollama service is running and the configured model is available.
-- **API error:** check key validity, network access, model availability, provider quota, and configured base URL.
+Run `commitron doctor` first — it checks Python, Git, repository detection,
+config validity, the active provider's credential, and endpoint reachability.
+
+Common fixes, provider errors, and Windows specifics are in
+[docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Development
 
