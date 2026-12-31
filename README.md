@@ -43,22 +43,22 @@ with a message already written — you still read and save it yourself.
 
 
 
-## What's new in 1.0.0rc9
+## What's new in 1.0.0rc10
 
-- **Hunk-level splitting.** `commitron split --hunks` groups individual hunks, so
-  one file holding two unrelated changes becomes two commits.
-  `split --hunks --apply` stages each group and commits it in order, after
-  showing the plan and asking once.
-- A plan is checked before anything moves: every file is rebuilt from its hunks
-  and compared **by object id** with the staged blob, so wrong hunk arithmetic or
-  an encoding mismatch fails loudly instead of producing a plausible wrong tree.
-  Binary files, renames and symlinks are refused up front, with nothing sent.
-- **`--verbose` shows what a request sends and costs** — estimated input tokens,
-  the response budget, and a cost estimate once you supply your own prices.
-- **A live provider workflow** calls the real API on demand and weekly: it lists
-  the models your key can use, then generates a message from a small real diff.
-- **`commitron hook install`** puts Commitron inside `git commit`: `git add`,
-  `git commit`, and the message is already there to edit or clear.
+- **No key-shaped literals anywhere in the tree.** The detector tests used to keep
+  token-shaped strings in the source; they are assembled at run time now. A fixture
+  only needs the shape, and a key-shaped string in a repository is indistinguishable
+  from a leak to a reviewer or a scanner.
+- **Hunk-level splitting.** `commitron split --hunks` groups individual hunks, so one
+  file holding two unrelated changes becomes two commits. `--apply` stages each group
+  and commits it in order, after showing the plan and asking once. Every file is
+  rebuilt from its hunks and compared **by object id** with the staged blob before
+  anything moves, so wrong hunk arithmetic or an encoding mismatch fails loudly.
+- **`--verbose` shows what a request sends and costs** — input tokens, the response
+  budget, and a cost estimate once you supply your own prices.
+- **A live provider workflow** calls the real API on demand and weekly, because the
+  mocked suite cannot see a retired model or a rejected request field.
+- **`commitron hook install`** puts Commitron inside `git commit`.
 - **`commitron models`** lists every model your own API key can use.
 - Anthropic was returning 404 for everyone: its default model had been retired
   upstream. Fixed, along with a request body current Claude models reject.

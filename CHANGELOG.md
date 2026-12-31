@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0rc10 — No key-shaped literals in the shipped tree
+
+- Removed every credential-shaped literal from the test suite. `tests/test_safety.py` asserted that the detector fires on a GitHub, Slack and Stripe token, and did it by keeping token-shaped strings in the source. They are assembled at run time now; the assertions are unchanged.
+- The reason is not that the old values were live. It is that a key-shaped string in a repository is indistinguishable from a leak to a reviewer, to push protection, and to every secret scanner in a CI pipeline. A fixture only needs the shape, so the shape is what gets built.
+- A scan of the full object database with the rule set Commitron ships reports no key-shaped content in the current tree. Older commits still contain the previous fixtures, including a deleted `tests/test_cli_coverage.py`; values that were ever real should be rotated, since rewriting history does not reach a clone that already exists.
+- The sdist builds for 1.0.0rc4 and 1.0.0rc5 on PyPI include the older test files and cannot be changed. This release is the first whose archives are clean.
+
 ## 1.0.0rc9 — Hunk-level splitting
 
 `commitron split` grouped whole files, which did not help with the case that actually makes a diff messy: one file holding two unrelated changes. `commitron split --hunks` groups individual hunks, and `--apply` carries the plan out.

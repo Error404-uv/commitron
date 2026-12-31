@@ -13,7 +13,8 @@ def _token(prefix: str, body: str = "abcdefghijklmnopqrstuvwxyz0123456789") -> s
 
 
 def test_detects_private_key_marker():
-    assert "private key" in find_secret_warnings("-----BEGIN PRIVATE KEY-----")
+    marker = "-----BEGIN " + "PRIVATE KEY-----"
+    assert "private key" in find_secret_warnings(marker)
 
 
 def test_clean_diff_has_no_warning():
