@@ -190,6 +190,28 @@ them cannot help. Use `--verbose` to see each attempt.
 
 Requests time out after 90 seconds and responses are capped at 2 MB.
 
+## What a request costs
+
+`--verbose` prints the provider, the model, an estimated input token count (characters ÷ 4), the response budget, and whether retries happened.
+
+```console
+$ commitron commit --verbose
+[debug] provider=groq, model=llama-3.3-70b-versatile
+[debug] request tokens ~1180 (4723 characters), response budget 700 tokens
+[debug] estimated cost ~$0.002480 at $2.00/M input, $0.50/M output
+```
+
+That cost line appears only when you supply prices, because Commitron ships no price table:
+
+```bash
+export COMMITRON_PRICE_INPUT_PER_M=2.00    # US dollars per million tokens
+export COMMITRON_PRICE_OUTPUT_PER_M=0.50
+```
+
+A baked-in table would be wrong more often than right — list prices change, differ per plan, and are discounted for cached input — so the arithmetic is done with your numbers instead. Token counts are always estimates: roughly four characters per token, which is close for code and English prose, less so for other scripts.
+
+Large diffs cost more than the estimate suggests: each chunk is a separate request, then a final request combines the summaries.
+
 ## Model IDs go stale
 
 Provider model IDs get retired, and a retired ID returns a hard 404 rather than

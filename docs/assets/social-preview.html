@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    background: radial-gradient(1200px 600px at 15% 0%, #1b2436 0%, #0d1117 55%, #0a0d12 100%);
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    color: #e6edf3;
+    display: flex;
+    align-items: center;
+    padding: 0 72px;
+    gap: 56px;
+  }
+  .left { display: flex; flex-direction: column; gap: 22px; flex: 1; }
+  .brand { display: flex; align-items: center; gap: 22px; }
+  .brand h1 { font-size: 68px; font-weight: 800; letter-spacing: -2.5px; }
+  .tag { font-size: 26px; color: #9fb0c4; line-height: 1.45; max-width: 560px; }
+  .tag b { color: #e6edf3; font-weight: 600; }
+  .meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .pill {
+    font-size: 15px; font-weight: 600; color: #cbd5e1;
+    border: 1px solid #2b3849; background: #161b26;
+    padding: 7px 14px; border-radius: 999px; letter-spacing: 0.2px;
+  }
+  .pill.hot { color: #ffd166; border-color: #5a4a1f; background: #221d10; }
+  .term {
+    width: 470px; background: #0b0f16; border: 1px solid #223047;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 15px;
+  }
+  .bar { display: flex; gap: 7px; padding: 12px 14px; background: #111826; border-bottom: 1px solid #1c2637; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .body { padding: 18px 18px 22px; line-height: 1.75; }
+  .cmd { color: #7dd3fc; }
+  .dim { color: #6b7c93; }
+  .good { color: #4ade80; }
+  .msg { color: #ffd166; }
+  .cursor { display: inline-block; width: 9px; height: 17px; background: #7dd3fc; vertical-align: -3px; animation: none; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="96" height="96">
+        <defs>
+          <linearGradient id="commit" x1="0" y1="0" x2="0.85" y2="1">
+            <stop offset="0%" stop-color="#FFE066"/>
+            <stop offset="50%" stop-color="#FFC53D"/>
+            <stop offset="100%" stop-color="#FB923C"/>
+          </linearGradient>
+        </defs>
+        <path d="M128 102 C 150 84, 168 70, 186 56" stroke="#60A5FA" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.65"/>
+        <circle cx="192" cy="50" r="12" fill="#60A5FA" opacity="0.8"/>
+        <line x1="22" y1="150" x2="234" y2="150" stroke="#60A5FA" stroke-width="12" stroke-linecap="round" opacity="0.65"/>
+        <circle cx="34" cy="150" r="15" fill="#60A5FA" opacity="0.8"/>
+        <circle cx="222" cy="150" r="15" fill="#60A5FA" opacity="0.8"/>
+        <circle cx="128" cy="150" r="47" fill="url(#commit)" stroke="#FDBA74" stroke-width="4"/>
+        <path d="M140 111 L110 155 H126 L115 190 L146 145 H130 Z" fill="#0D1117"/>
+      </svg>
+      <h1>Commitron</h1>
+    </div>
+    <div class="tag">
+      AI commit messages for your terminal.<br>
+      <b>Seven providers</b>, honest about what it sends,<br>
+      and it never stages, pushes, or rewrites history.
+    </div>
+    <div class="meta">
+      <span class="pill hot">pip install commitron</span>
+      <span class="pill">Windows</span>
+      <span class="pill">macOS</span>
+      <span class="pill">Linux</span>
+      <span class="pill">Python 3.11+</span>
+    </div>
+  </div>
+
+  <div class="term">
+    <div class="bar">
+      <span class="dot" style="background:#ff5f57"></span>
+      <span class="dot" style="background:#febc2e"></span>
+      <span class="dot" style="background:#28c840"></span>
+    </div>
+    <div class="body">
+      <div><span class="dim">~/project</span> <span class="cmd">$ git commit</span></div>
+      <div class="dim"># editor opens with:</div>
+      <div class="msg">feat(auth): add refresh token rotation</div>
+      <div class="dim">&nbsp;</div>
+      <div><span class="dim">~/project</span> <span class="cmd">$ pip install commitron</span><span class="cursor"></span></div>
+      <div class="good">✔ safe by design · 7 providers</div>
+    </div>
+  </div>
+</body>
+</html>

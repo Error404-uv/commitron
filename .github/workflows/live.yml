@@ -1,0 +1,125 @@
+name: Live provider smoke test
+
+# The unit suite mocks every provider call. That is fast and deterministic, but it
+# is blind to what providers actually do: a retired model ID, a renamed request
+# field, a changed response shape. Those broke the Anthropic adapter while CI
+# stayed green, so this workflow talks to the real API.
+#
+# It is deliberately not part of the push gate: it needs secrets, it costs quota,
+# and a provider outage must not paint the branch red. Run it on demand, or let
+# the weekly schedule catch drift.
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider to exercise
+        type: choice
+        options: [groq, gemini, openai, anthropic, deepseek, openrouter]
+        default: groq
+        required: true
+  schedule:
+    - cron: "0 7 * * 1"      # Mondays, 07:00 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.event.inputs.provider || 'groq' }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONIOENCODING: utf-8
+  GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+jobs:
+  live:
+    name: live (${{ github.event.inputs.provider || 'groq' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+
+      - name: Skip cleanly when the provider's secret is not configured
+        id: probe
+        env:
+          PROVIDER: ${{ github.event.inputs.provider || 'groq' }}
+        run: |
+          case "$PROVIDER" in
+            groq)       var=GROQ_API_KEY ;;
+            gemini)     var=GEMINI_API_KEY ;;
+            openai)     var=OPENAI_API_KEY ;;
+            anthropic)  var=ANTHROPIC_API_KEY ;;
+            deepseek)   var=DEEPSEEK_API_KEY ;;
+            openrouter) var=OPENROUTER_API_KEY ;;
+            *) echo "::error::unknown provider $PROVIDER"; exit 1 ;;
+          esac
+          echo "provider=$PROVIDER" >> "$GITHUB_OUTPUT"
+          if [ -z "${!var}" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$var is not set for this repository; the live check was skipped."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: List the models this key can use
+        if: steps.probe.outputs.run == 'true'
+        env:
+          PROVIDER: ${{ steps.probe.outputs.provider }}
+        run: |
+          set -o pipefail
+          commitron config set provider "$PROVIDER"
+          commitron config set model ""
+          # Exits non-zero on a rejected key or an unreachable endpoint.
+          commitron models | tee /tmp/models.txt
+          grep -qE '^ *[0-9]+' /tmp/models.txt
+          echo "::notice::provider returned $(grep -cE '^ *[0-9]+' /tmp/models.txt) models"
+
+      - name: Generate a message from a real diff
+        if: steps.probe.outputs.run == 'true'
+        env:
+          PROVIDER: ${{ steps.probe.outputs.provider }}
+        run: |
+          set -o pipefail
+          work="$(mktemp -d)"
+          cd "$work"
+          git init -q .
+          git config user.email ci@example.com
+          git config user.name "CI"
+          printf 'def greet(name):\n    return "hello " + name\n' > greet.py
+          git add greet.py
+
+          commitron config set provider "$PROVIDER"
+          commitron config set model ""
+          # --dry-run never commits; --yes skips the choice prompt; stdin is closed
+          # so an unexpected prompt cannot hang the job.
+          commitron commit --dry-run --count 1 --yes < /dev/null
+
+      - name: Summarise
+        if: steps.probe.outputs.run == 'true'
+        run: |
+          echo "### Live check passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Provider: \`${{ steps.probe.outputs.provider }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Models returned:" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/models.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

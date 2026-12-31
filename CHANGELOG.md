@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0rc8 — Cost visibility and a live provider check
+
+- **`--verbose` now reports what a request will send and cost.** It already printed an estimated input token count; it now also names the response budget and, when you supply prices, an estimated cost. Commitron ships no price table on purpose: list prices change, differ per plan, and are discounted for cached input, so the arithmetic uses your numbers — `COMMITRON_PRICE_INPUT_PER_M` and `COMMITRON_PRICE_OUTPUT_PER_M` in US dollars per million tokens. A non-numeric or negative price is reported and ignored rather than silently producing a wrong figure.
+- **New `Live provider smoke test` workflow.** The unit suite mocks every provider, which is why a retired Anthropic model and a rejected request field both shipped with CI green. This workflow calls the real API: it lists the models the key can use, then generates a message from a small real diff. It runs on demand for any provider and weekly on the schedule, and skips cleanly when the provider's secret is not configured. It is deliberately outside the push gate — it needs secrets, costs quota, and a provider outage should not paint the branch red.
+
 ## 1.0.0rc7 — Git hook integration
 
 - **New `commitron hook install`.** Writes a `prepare-commit-msg` hook so a normal `git commit` arrives with an AI-written message already in the editor. The workflow does not change: stage, type `git commit`, then read, edit, or clear the message before saving. Nothing is committed for you.

@@ -316,3 +316,6 @@ confirmations.
 | `COMMITRON_PROVIDER`, `COMMITRON_MODEL`, `COMMITRON_BASE_URL` | Override config for one session |
 | `COMMITRON_RETRY_COUNT`, `COMMITRON_RETRY_DELAY` | Retry behaviour |
 | `COMMITRON_VERBOSE` | `1` enables the same diagnostics as `--verbose` |
+| `COMMITRON_PRICE_INPUT_PER_M`, `COMMITRON_PRICE_OUTPUT_PER_M` | Your own price per million tokens; `--verbose` then prints an estimated cost |
+| `COMMITRON_HOOK_STYLE` | Style for messages written by the Git hook |
+| `COMMITRON_HOOK_DISABLE` | `1` makes the Git hook do nothing |

@@ -111,6 +111,36 @@ def _extract_text(data, provider: str) -> str:
     return _extract_provider_text(data, provider)
 
 
+def estimate_cost(input_tokens: int, output_tokens: int) -> str:
+    """Return a cost estimate, or "" when the user has not supplied prices.
+
+    Commitron does not ship a price table. Provider list prices change, vary by
+    account, and are discounted for cached input, so a hardcoded table would be
+    wrong more often than right. Give it your own numbers instead:
+
+        COMMITRON_PRICE_INPUT_PER_M=3.00
+        COMMITRON_PRICE_OUTPUT_PER_M=15.00
+
+    Prices are US dollars per million tokens.
+    """
+    raw_in = os.environ.get("COMMITRON_PRICE_INPUT_PER_M", "").strip()
+    raw_out = os.environ.get("COMMITRON_PRICE_OUTPUT_PER_M", "").strip()
+    if not raw_in and not raw_out:
+        return ""
+    try:
+        price_in = float(raw_in) if raw_in else 0.0
+        price_out = float(raw_out) if raw_out else 0.0
+    except ValueError:
+        return "ignoring COMMITRON_PRICE_*_PER_M: not a number"
+    if price_in < 0 or price_out < 0:
+        return "ignoring COMMITRON_PRICE_*_PER_M: prices cannot be negative"
+    if price_in == 0 and price_out == 0:
+        return ""
+    cost = (input_tokens / 1_000_000.0) * price_in + (output_tokens / 1_000_000.0) * price_out
+    return "estimated cost ~${:.6f} at ${:.2f}/M input, ${:.2f}/M output".format(
+        cost, price_in, price_out)
+
+
 def _generate(prompt: str, max_tokens: int = 1200, verbose: bool = False) -> str:
     config = load_config()
     provider_name = config["provider"]
@@ -119,7 +149,12 @@ def _generate(prompt: str, max_tokens: int = 1200, verbose: bool = False) -> str
     )
     if verbose:
         print("[debug] provider={}, model={}".format(provider_name, model or "(provider default)"))
-        print("[debug] request tokens ~{}".format(len(prompt) // 4))
+        estimated_input = len(prompt) // 4
+        print("[debug] request tokens ~{} ({} characters), response budget {} tokens".format(
+            estimated_input, len(prompt), max_tokens))
+        note = estimate_cost(estimated_input, max_tokens)
+        if note:
+            print("[debug] " + note)
     try:
         provider = create_provider(provider_name, model, config["base_url"])
         result = provider.generate(prompt, max_tokens).strip()

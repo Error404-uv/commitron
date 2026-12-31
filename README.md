@@ -43,15 +43,21 @@ with a message already written — you still read and save it yourself.
 
 
 
-## What's new in 1.0.0rc7
+## What's new in 1.0.0rc8
 
-- **`commitron hook install`** puts Commitron inside `git commit` itself. Your
-  workflow does not change: `git add`, `git commit`, and the message is already
-  there to edit or clear before saving. Fail-soft by construction, so it can
-  never block a commit, and it refuses to send a diff that looks like it holds a
-  credential.
+- **`--verbose` shows what a request sends and costs** — estimated input tokens,
+  the response budget, and a cost estimate once you supply your own per-million
+  prices. No price table is baked in, because provider pricing moves.
+- **A live provider workflow** calls the real API on demand and weekly: it lists
+  the models your key can use, then generates a message from a small real diff.
+  The mocked unit suite could not catch a retired model ID or a rejected request
+  field; this can.
+- **`commitron hook install`** puts Commitron inside `git commit` itself: `git add`,
+  `git commit`, and the message is already there to edit or clear. Fail-soft, so
+  it can never block a commit, and it refuses to send a diff that looks like it
+  holds a credential.
 - **`commitron models`** lists every model your own API key can use, straight from
-  the provider, with `--filter` to narrow and `--set` to pick and save.
+  the provider, with `--filter` and `--set`.
 - Anthropic was returning 404 for everyone: its default model had been retired
   upstream. Fixed, along with a request body current Claude models reject.
 - Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`,
@@ -308,6 +314,11 @@ CI runs on every push: Linux across Python 3.11–3.14 (plus 3.15 as a preview t
 is allowed to fail) and Windows on the bookend versions (3.11, 3.14). Separate
 jobs build and validate the distribution and audit the runtime dependency
 closure.
+
+A separate [live workflow](.github/workflows/live.yml) calls a real provider on
+demand and weekly, because the mocked suite cannot see a retired model or a
+rejected request field. Set `GROQ_API_KEY` or `GEMINI_API_KEY` as a repository
+secret to enable it; without the secret the job skips instead of failing.
 
 macOS runs in its own [workflow](.github/workflows/macos.yml) — on demand, weekly,
 and for release tags. Hosted macOS runners are scarce enough that a queued job is

@@ -345,3 +345,71 @@ def test_provider_redirect_handler_refuses_redirects():
 
     handler = _NoRedirectHandler()
     assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.test") is None
+
+
+# ---------------------------------------------------------------------------
+# Cost estimate (only when the user supplies prices; no baked-in table)
+# ---------------------------------------------------------------------------
+def test_estimate_cost_is_silent_without_prices(monkeypatch):
+    from commitron.ai import estimate_cost
+
+    monkeypatch.delenv("COMMITRON_PRICE_INPUT_PER_M", raising=False)
+    monkeypatch.delenv("COMMITRON_PRICE_OUTPUT_PER_M", raising=False)
+    assert estimate_cost(1000, 700) == ""
+
+
+def test_estimate_cost_computes_from_supplied_prices(monkeypatch):
+    from commitron.ai import estimate_cost
+
+    monkeypatch.setenv("COMMITRON_PRICE_INPUT_PER_M", "3.00")
+    monkeypatch.setenv("COMMITRON_PRICE_OUTPUT_PER_M", "15.00")
+    note = estimate_cost(1_000_000, 1_000_000)
+    assert "estimated cost ~$18.000000" in note
+    assert "3.00/M input" in note and "15.00/M output" in note
+
+
+def test_estimate_cost_scales_with_token_count(monkeypatch):
+    from commitron.ai import estimate_cost
+
+    monkeypatch.setenv("COMMITRON_PRICE_INPUT_PER_M", "10.00")
+    monkeypatch.delenv("COMMITRON_PRICE_OUTPUT_PER_M", raising=False)
+    note = estimate_cost(1000, 500)
+    assert "~$0.010000" in note
+
+
+def test_estimate_cost_tolerates_a_non_numeric_price(monkeypatch):
+    from commitron.ai import estimate_cost
+
+    monkeypatch.setenv("COMMITRON_PRICE_INPUT_PER_M", "cheap")
+    note = estimate_cost(1000, 700)
+    assert "not a number" in note
+
+
+def test_estimate_cost_rejects_a_negative_price(monkeypatch):
+    from commitron.ai import estimate_cost
+
+    monkeypatch.setenv("COMMITRON_PRICE_INPUT_PER_M", "-5")
+    note = estimate_cost(1000, 700)
+    assert "cannot be negative" in note
+
+
+def test_generate_reports_tokens_and_cost_in_verbose(monkeypatch, capsys):
+    """--verbose must show what will be sent, including an optional cost note."""
+    from commitron import ai
+
+    monkeypatch.setattr(ai, "load_config",
+                        lambda: {"provider": "groq", "model": "m", "base_url": ""})
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    monkeypatch.setenv("COMMITRON_PRICE_INPUT_PER_M", "1.00")
+    monkeypatch.setenv("COMMITRON_PRICE_OUTPUT_PER_M", "2.00")
+
+    class FakeProvider:
+        def generate(self, prompt, max_tokens):
+            return "feat: x"
+
+    monkeypatch.setattr(ai, "create_provider", lambda *a, **k: FakeProvider())
+
+    ai._generate("a" * 400, 100, verbose=True)
+    out = capsys.readouterr().out
+    assert "request tokens ~100" in out
+    assert "estimated cost ~$" in out
