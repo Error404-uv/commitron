@@ -34,24 +34,28 @@ Commitron assists with everyday Git workflows and uses an AI provider you choose
 pip install commitron           # Python 3.11+
 export GEMINI_API_KEY="..."     # or openai, anthropic, groq, deepseek, openrouter, ollama
 commitron doctor                # verify Git, config, credentials, network
+commitron models                # see every model your key unlocks
+commitron hook install          # optional: let plain `git commit` fill the message
 ```
 
+Without the hook, run `commitron commit` after staging. With it, `git commit` opens
+with a message already written — you still read and save it yourself.
 
 
-## What's new in 1.0.0rc6
 
-- **Anthropic requests were broken**: the default model had been retired upstream, so calls returned 404. The default is now a current model, and the adapter no longer sends sampling parameters that current Claude models reject.
-- **New `commitron models`**: lists every model your own API key can use, straight
-  from the provider, with `--filter` to narrow and `--set` to pick and save. The
-  list is live, so beta and subscription-only models show up without a release.
-- Anyone with their own key can pick any model that provider publishes:
-  `commitron config set model <id>`. There is no allow-list — the default is only a starting point.
-- Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`, `setup.cfg`,
-  `requirements.txt`, and the legacy `smart_commit.py` entry point are gone.
-- Provider docs corrected where they still described three providers.
+## What's new in 1.0.0rc7
 
-See [CHANGELOG.md](CHANGELOG.md) for the full history, or the
-[releases page](https://github.com/Error404-uv/commitron/releases) for notes per tag.
+- **`commitron hook install`** puts Commitron inside `git commit` itself. Your
+  workflow does not change: `git add`, `git commit`, and the message is already
+  there to edit or clear before saving. Fail-soft by construction, so it can
+  never block a commit, and it refuses to send a diff that looks like it holds a
+  credential.
+- **`commitron models`** lists every model your own API key can use, straight from
+  the provider, with `--filter` to narrow and `--set` to pick and save.
+- Anthropic was returning 404 for everyone: its default model had been retired
+  upstream. Fixed, along with a request body current Claude models reject.
+- Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`,
+  `setup.cfg`, `requirements.txt` and the legacy `smart_commit.py` are gone.
 
 ## Requirements
 

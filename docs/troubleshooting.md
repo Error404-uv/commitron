@@ -127,6 +127,44 @@ commitron convention show
 commitron convention set "..."   # or: commitron convention clear
 ```
 
+## The Git hook
+
+**`git commit` opens with an empty message**
+
+The hook ran but declined. It is silent by design for: nothing staged, an existing
+message, a `-m`/`--amend`/merge commit, a diff that looks like it contains a
+secret, or a provider that failed. Check the environment and the diff:
+
+```bash
+commitron hook status
+commitron doctor
+git diff --cached | head -40
+```
+
+Then run `commitron commit` directly — it asks before sending and tells you what
+went wrong.
+
+**The hook does nothing after I upgraded Python or moved my virtualenv**
+
+The interpreter is recorded at install time. Reinstall to record the new one:
+
+```bash
+commitron hook uninstall
+commitron hook install
+```
+
+**`A prepare-commit-msg hook already exists`**
+
+Another tool owns that file. `commitron hook install --force` backs it up to
+`prepare-commit-msg.pre-commitron` and installs ours; `commitron hook uninstall`
+puts the backup back.
+
+**Skip it once**
+
+```bash
+COMMITRON_HOOK_DISABLE=1 git commit -m "..."
+```
+
 ## Output and prompts
 
 **`Run 'commitron auth set' from an interactive terminal`**

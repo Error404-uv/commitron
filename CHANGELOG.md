@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0rc7 — Git hook integration
+
+- **New `commitron hook install`.** Writes a `prepare-commit-msg` hook so a normal `git commit` arrives with an AI-written message already in the editor. The workflow does not change: stage, type `git commit`, then read, edit, or clear the message before saving. Nothing is committed for you.
+  - `--style conventional|gitmoji|plain` is recorded in the hook; `hook uninstall` removes it and restores any backup; `hook status` reports the current state.
+  - If a `prepare-commit-msg` hook from another tool already exists, installation refuses and explains why; `--force` backs it up to `prepare-commit-msg.pre-commitron` before replacing it.
+  - The interpreter is baked in at install time. `command -v` guessing is unreliable because a hook does not inherit the interactive `PATH`, so a virtualenv install was silently skipped.
+- The hook is fail-soft by construction: every path exits 0, so a provider outage, a missing key, or a malformed response can never block a commit.
+- The hook **refuses to transmit a diff that looks like it contains a credential**. It has nobody to ask, so it declines and says so on stderr; `commitron commit` remains the interactive path that can show the warning and ask for confirmation.
+- `git commit -m`, `--amend`, merges, squashes and template commits are left untouched — the hook only fills a message that does not exist yet.
+- Disable it for a single command with `COMMITRON_HOOK_DISABLE=1 git commit ...`.
+
 ## 1.0.0rc6 — Provider correctness and repository cleanup
 
 - **New `commitron models` command.** Lists every model the configured credential can use, asked of the provider directly rather than read from a baked-in catalogue, so regional, beta and subscription-only models appear without a release. `--filter TEXT` narrows a long list, `--provider NAME` queries another provider, and `--set` prompts for a number or an exact ID and saves it. Each provider is queried in its own dialect (`/v1/models`, Gemini's `models` endpoint with a header key, Ollama's `/api/tags`) and a rejected key surfaces the provider's message instead of an empty list.

@@ -74,6 +74,28 @@ def _parser() -> argparse.ArgumentParser:
     models_parser.add_argument(
         "--set", action="store_true", dest="choose",
         help="Prompt for a model from the list and save it")
+    hook_parser = sub.add_parser(
+        "hook", help="Install the prepare-commit-msg hook so a normal 'git commit' fills in the message")
+    hook_sub = hook_parser.add_subparsers(dest="hook_action", required=True)
+    hook_install = hook_sub.add_parser("install", help="Install the hook in this repository")
+    hook_install.add_argument(
+        "--style", choices=["conventional", "gitmoji", "plain"],
+        help="Style for hook-generated messages (default: conventional)")
+    hook_install.add_argument(
+        "--force", action="store_true",
+        help="Back up and replace a prepare-commit-msg hook written by another tool")
+    hook_sub.add_parser("uninstall", help="Remove the hook, restoring any backup")
+    hook_sub.add_parser("status", help="Report whether the hook is installed")
+
+    prepare_parser = sub.add_parser(
+        "prepare-commit-msg", help="Internal: invoked by the Git hook")
+    prepare_parser.add_argument("message_file", help="Path to the commit message file Git created")
+    prepare_parser.add_argument("source", nargs="?", default="", help="Message source reported by Git")
+    prepare_parser.add_argument("sha", nargs="?", default="", help="Commit SHA for amend/rebase cases")
+    prepare_parser.add_argument(
+        "--style", choices=["conventional", "gitmoji", "plain"],
+        help="Override the style recorded in the hook")
+
     sub.add_parser("stage", help="Interactively stage only selected changed paths")
     diff_parser = sub.add_parser("diff", help="Show a Git diff")
     diff_parser.add_argument("--unstaged", action="store_true", help="Show unstaged working-tree changes")
@@ -364,6 +386,123 @@ def _models_command(args) -> int:
     return 0
 
 
+def _hook_command(args) -> int:
+    """Install, remove, or inspect the prepare-commit-msg hook."""
+    from .hooks import HookError, describe, install, uninstall
+
+    action = getattr(args, "hook_action", "status")
+    try:
+        if action == "install":
+            path = install(style=(getattr(args, "style", "") or ""),
+                           force=bool(getattr(args, "force", False)))
+            console.print(Text("Hook installed: {}".format(path), style="green"))
+            console.print(Text(
+                "Your next 'git commit' fills in a message. You still review and save it; "
+                "nothing is committed for you.", style="dim"))
+            console.print(Text(
+                "Skip it once with COMMITRON_HOOK_DISABLE=1 git commit ...", style="dim"))
+            return 0
+        if action == "uninstall":
+            removed = uninstall()
+            console.print(Text("Hook removed." if removed else "No Commitron hook was installed.",
+                               style="green" if removed else "yellow"))
+            return 0
+        console.print(Text("prepare-commit-msg: " + describe()))
+        return 0
+    except HookError as exc:
+        console.print(Text(str(exc), style="red"))
+        return 1
+
+
+def _prepare_commit_msg_command(args) -> int:
+    """Write an AI message into the file Git is about to open in the editor.
+
+    This runs inside `git commit`, so it must never prompt, never write to stdout
+    in a way that breaks the editor, and never fail the commit. Every path
+    returns 0 and leaves the message file untouched on any doubt.
+    """
+    from .ai import AIError, generate_messages
+    from .hooks import HookError, disabled_by_environment, resolve_style
+
+    def give_up(reason: str = "") -> int:
+        if reason:
+            print("commitron: {}".format(reason), file=sys.stderr)
+        return 0
+
+    if disabled_by_environment():
+        return 0
+
+    source = (getattr(args, "source", "") or "").strip()
+    # Respect a message someone else already decided on:
+    #   message  = -m / -F      -> the user typed it
+    #   commit   = --amend / -c -> an existing message
+    #   merge/squash            -> Git generated it from the merge
+    #   template = -t           -> a supplied template
+    if source in {"message", "commit", "merge", "squash", "template"}:
+        return 0
+
+    message_file = Path(getattr(args, "message_file", "") or "")
+    if not message_file.name:
+        return 0
+    try:
+        existing = message_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return 0
+
+    # Git seeds the file with comments; anything else means a message already exists.
+    if any(line.strip() and not line.lstrip().startswith("#") for line in existing.splitlines()):
+        return 0
+
+    try:
+        diff = staged_diff()
+    except GitError:
+        return 0
+    if not diff.strip():
+        return 0
+
+    # Never transmit something that looks like a credential without a human
+    # confirming it. The hook has nobody to ask, so it declines.
+    if find_secret_warnings(diff):
+        return give_up("staged changes may contain a secret; no message generated "
+                       "(run 'commitron commit' to review it interactively)")
+
+    try:
+        style = resolve_style(getattr(args, "style", None))
+    except HookError as exc:
+        return give_up(str(exc))
+
+    try:
+        convention = load_project_convention(repository_root())
+    except (GitError, OSError):
+        convention = ""
+
+    # Unlike the interactive command, a hook gives the user no chance to retry,
+    # and a model occasionally returns something that fails style validation.
+    # One immediate retry turns a wasted commit into a usable message.
+    messages = []
+    last_problem = ""
+    for _attempt in range(2):
+        try:
+            messages = generate_messages(diff, 1, style=style, convention=convention, verbose=False)
+        except AIError as exc:
+            last_problem = str(exc)
+            continue
+        except Exception as exc:           # a hook must never break a commit
+            return give_up("{}: {}".format(type(exc).__name__, exc))
+        if messages and messages[0].strip():
+            break
+        last_problem = "the provider returned no usable message"
+
+    if not messages or not messages[0].strip():
+        return give_up(last_problem or "the provider returned no usable message")
+
+    try:
+        message_file.write_text(messages[0].strip() + "\n" + existing, encoding="utf-8")
+    except OSError as exc:
+        return give_up("could not write the message file: {}".format(exc))
+    return 0
+
+
 def _manage_profiles_menu() -> int:
     """Interactively save, apply, and delete named provider profiles."""
     while True:
@@ -476,6 +615,10 @@ def main(argv=None) -> int:
             return _doctor_command()
         if command == "models":
             return _models_command(args)
+        if command == "hook":
+            return _hook_command(args)
+        if command == "prepare-commit-msg":
+            return _prepare_commit_msg_command(args)
         if command == "auth":
             if args.auth_action == "status":
                 for provider in _auth_providers() + ["ollama"]:

@@ -20,6 +20,9 @@ commitron doctor               # confirm Git, config, credentials, network
 
 git add src/auth.py            # stage only what you want
 commitron commit               # get three messages, pick one
+
+commitron models               # what your key unlocks
+commitron hook install         # optional: plain `git commit` fills the message
 ```
 
 ## Design in one paragraph

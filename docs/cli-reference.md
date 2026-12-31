@@ -189,6 +189,55 @@ Requires `pip install "commitron[secure-store]"`. Environment variables take
 precedence over the keychain. Only Gemini, OpenAI, Anthropic, Groq, DeepSeek,
 and OpenRouter can store a key.
 
+## hook
+
+Put Commitron inside `git commit` itself.
+
+```
+commitron hook {install,uninstall,status} [--style S] [--force]
+```
+
+| Action | Effect |
+| --- | --- |
+| `install` | Write `.git/hooks/prepare-commit-msg` for this repository |
+| `uninstall` | Remove it, restoring any hook it replaced |
+| `status` | Report whether it is installed, and in which style |
+
+| Flag | Meaning |
+| --- | --- |
+| `--style` | `conventional` (default), `gitmoji`, or `plain`; recorded in the hook |
+| `--force` | Back up a `prepare-commit-msg` hook from another tool and replace it |
+
+A normal commit becomes:
+
+```console
+$ git add src/greet.py
+$ git commit
+# editor opens with:
+feat(greet): add greeting helper
+```
+
+You read it, edit it, or delete it before saving. Nothing is committed until you
+save, and Commitron never rewrites an existing message.
+
+**When the hook stays silent** — deliberately, in every one of these cases:
+
+- `git commit -m "..."` or `-F` (you already wrote the message)
+- `--amend`, merges, squashes, and `-t` templates
+- the message file already has non-comment content
+- nothing is staged
+- the staged diff looks like it contains a credential (a warning is printed)
+- the provider fails, the key is missing, or the response is unusable
+
+Disable for one command: `COMMITRON_HOOK_DISABLE=1 git commit ...`
+Disable everywhere: `commitron hook uninstall`
+
+## prepare-commit-msg
+
+Internal. Called by the hook as `commitron prepare-commit-msg <file> [source] [sha]`.
+The hook script passes Git's arguments through; there is no reason to run it by
+hand. It never prompts, writes only to the message file, and always exits 0.
+
 ## models
 
 List every model your credential can use, straight from the provider.

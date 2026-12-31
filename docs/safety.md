@@ -50,6 +50,25 @@ API key" is treated as content.
 | `git-help` | The error text and optional context |
 | `status`, `diff`, `files`, `stage`, `doctor`, `config`, `auth` | Nothing leaves your machine |
 
+## The Git hook
+
+`commitron hook install` writes a `prepare-commit-msg` hook, which means a diff can
+be sent **without you typing a commitron command**. That is a real change in
+exposure, so it comes with three limits:
+
+- **You install it deliberately**, per repository, and `commitron hook uninstall`
+  removes it. It is never created on import, install, or first run.
+- **It refuses to send anything that looks like a credential.** The interactive
+  command can warn and ask; a hook has nobody to ask, so it declines and says why
+  on stderr. You then run `commitron commit` to review and confirm.
+- **It cannot block or fail a commit.** Every path exits 0, so a provider outage
+  or a missing key leaves your message empty rather than breaking the commit.
+
+It also stays out of the way whenever a message already exists: `-m`, `-F`,
+`--amend`, merges, squashes, templates, and any non-empty message file.
+
+Disable for one command with `COMMITRON_HOOK_DISABLE=1 git commit ...`
+
 ## Secret detection
 
 Before sending a diff, Commitron scans for shapes that commonly indicate secrets:

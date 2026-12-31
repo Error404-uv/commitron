@@ -87,6 +87,27 @@ Want to see the message without committing? Add `--dry-run`:
 commitron commit --dry-run
 ```
 
+## Optional: make `git commit` do it
+
+Running `commitron commit` is explicit and easy to remember. The other option is
+to leave your habits alone and let a Git hook fill the message in:
+
+```bash
+commitron hook install
+git add src/auth.py
+git commit              # editor opens with a message already written
+```
+
+You still read it and save it yourself. `commitron hook install --style gitmoji`
+records a different style; `commitron hook uninstall` removes it; `commitron hook
+status` says what is installed.
+
+The hook deliberately stays quiet when you already decided the message
+(`-m`, `--amend`, merges) and when the staged diff looks like it contains a
+credential. Skip it for one command with `COMMITRON_HOOK_DISABLE=1 git commit ...`
+
+See [the CLI reference](cli-reference.md#hook) for the full behaviour.
+
 ## Styles
 
 ```bash
