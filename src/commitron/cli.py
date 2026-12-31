@@ -17,6 +17,7 @@ from . import __version__
 from .ai import (AIError, MAX_DIFF_CHUNKS, explain_changes, explain_git_error, generate_messages,
                  split_diff, suggest_branch_name, suggest_logical_commits, summarize_history)
 from .git_ops import (GitError, branches, commit, create_branch, current_branch,
+                      staged_diff_with_context,
                       diff_stat, ensure_repo, files_changed, history, history_entries, run_git,
                       staged_diff, status_porcelain, switch_branch, unstaged_diff, repository_root,
                       worktree_changes, stage_paths)
@@ -141,6 +142,12 @@ def _parser() -> argparse.ArgumentParser:
     split_parser.add_argument("--verbose", "-v", action="store_true", help="Print detailed AI request/debug output")
     split_parser.add_argument("--style", choices=["conventional", "gitmoji", "plain"], default="conventional")
     split_parser.add_argument("--allow-secrets", action="store_true", help="Skip the heuristic secret warning")
+    split_parser.add_argument(
+        "--hunks", action="store_true",
+        help="Group individual hunks, not whole files, so one file can span several commits")
+    split_parser.add_argument(
+        "--apply", action="store_true",
+        help="With --hunks: stage each group and commit it, in order (asks first)")
 
     convention_parser = sub.add_parser("convention", help="Manage repository-specific commit conventions")
     convention_sub = convention_parser.add_subparsers(dest="convention_action", required=True)
@@ -503,6 +510,127 @@ def _prepare_commit_msg_command(args) -> int:
     return 0
 
 
+def _split_hunks_command(args) -> int:
+    """Split the staged changes by hunk, and optionally apply the plan."""
+    from .ai import suggest_hunk_commits
+    from .hunks import (HunkError, apply_selection, attach_bases, parse_diff,
+                        render_for_prompt, validate_round_trip)
+
+    if not args.apply:
+        console.print(Text(
+            "Planning only. Hunk-level commits are written with --apply.", style="dim"))
+
+    try:
+        diff = staged_diff_with_context()
+    except GitError as exc:
+        console.print(Text("Git error: " + str(exc), style="red"))
+        return 1
+    if not diff.strip():
+        console.print(Text("No staged changes found. Stage something first.", style="yellow"))
+        return 1
+
+    files, refused = parse_diff(diff)
+    if refused:
+        console.print(Panel(
+            "\n".join("  - {} ({})".format(path, reason) for path, reason in refused),
+            title="These paths cannot be split by hunk", border_style="yellow"))
+        console.print(Text(
+            "Unstage them first (git restore --staged <path>) and try again. Nothing was sent "
+            "and nothing was staged.", style="yellow"))
+        return 1
+    if not files:
+        console.print(Text("Nothing in the staged diff can be split by hunk.", style="yellow"))
+        return 1
+
+    try:
+        attach_bases(files)
+        validate_round_trip(files)
+    except HunkError as exc:
+        console.print(Text(str(exc), style="red"))
+        return 1
+
+    hunk_ids = [hunk.id for change in files for hunk in change.hunks]
+    if len(hunk_ids) < 2:
+        console.print(Text(
+            "Only one hunk is staged, so there is nothing to separate. "
+            "Use 'commitron commit'.", style="yellow"))
+        return 1
+    if len(hunk_ids) > 60:
+        console.print(Text(
+            "{} hunks is too many to group reliably. Narrow the staged changes.".format(
+                len(hunk_ids)), style="yellow"))
+        return 1
+
+    convention = load_project_convention(Path(repository_root()))
+    warnings = find_secret_warnings(diff + "\n" + convention)
+    if warnings and not getattr(args, "allow_secrets", False):
+        console.print(Panel("Possible sensitive content detected: " + ", ".join(warnings),
+                            title="Privacy warning", border_style="yellow"))
+        if not Confirm.ask("Send this content anyway?", default=False):
+            return 1
+
+    try:
+        with console.status("[bold green]Grouping hunks into logical commits..."):
+            groups = suggest_hunk_commits(
+                render_for_prompt(files), hunk_ids, args.style, convention,
+                verbose=bool(args.verbose))
+    except AIError as exc:
+        console.print(Text("AI error: " + str(exc), style="red"))
+        return 1
+
+    for index, group in enumerate(groups, 1):
+        console.print(Panel(
+            Text("Message: {}\nReason: {}\nHunks:\n{}".format(
+                group["message"], group["reason"],
+                "\n".join("  - " + item for item in group["hunks"]))),
+            title="Commit {} of {}".format(index, len(groups))))
+
+    if not args.apply:
+        console.print(Text(
+            "Plan only: the index was not touched. Re-run with --apply to stage and commit "
+            "these groups in order.", style="yellow"))
+        return 0
+
+    if not sys.stdin.isatty():
+        console.print(Text("--apply asks for confirmation and needs an interactive terminal.",
+                           style="red"))
+        return 1
+    if not Confirm.ask(
+            "Create {} commits from these hunks? Each is staged and committed in order.".format(
+                len(groups)), default=False):
+        console.print("Cancelled. The index was not changed.")
+        return 0
+
+    cumulative: set[str] = set()
+    made: List[str] = []
+    for index, group in enumerate(groups, 1):
+        cumulative |= set(group["hunks"])
+        try:
+            apply_selection(files, cumulative)
+        except (HunkError, GitError) as exc:
+            console.print(Text("Stopped at commit {}: {}".format(index, exc), style="red"))
+            console.print(Text(
+                "{} commit(s) were created: {}".format(
+                    len(made), ", ".join(made) or "none"), style="yellow"))
+            return 1
+        result = commit(str(group["message"]))
+        if result.returncode:
+            detail = result.stderr.strip() or result.stdout.strip()
+            console.print(Text("Git commit failed: " + detail, style="red"))
+            console.print(Text(
+                "The index currently holds the staged hunks for commit {}. "
+                "{} commit(s) were created: {}".format(
+                    index, len(made), ", ".join(made) or "none"), style="yellow"))
+            return 1
+        made.append(str(group["message"]))
+        console.print(Text("[{}/{}] {}".format(index, len(groups), group["message"]),
+                           style="green"))
+
+    console.print(Text("Created {} commit(s). The index matches the working tree.".format(
+        len(made)), style="green"))
+    return 0
+
+
 def _manage_profiles_menu() -> int:
     """Interactively save, apply, and delete named provider profiles."""
     while True:
@@ -826,6 +954,8 @@ def main(argv=None) -> int:
                 switch_branch(args.name)
                 console.print(Text("Switched to " + args.name, style="green"))
         elif command == "split":
+            if getattr(args, "hunks", False):
+                return _split_hunks_command(args)
             diff = staged_diff()
             changed = files_changed(staged=True)
             if len(changed) < 2 or not diff.strip():

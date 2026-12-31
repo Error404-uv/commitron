@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0rc9 — Hunk-level splitting
+
+`commitron split` grouped whole files, which did not help with the case that actually makes a diff messy: one file holding two unrelated changes. `commitron split --hunks` groups individual hunks, and `--apply` carries the plan out.
+
+- `split --hunks` shows the plan and touches nothing. `split --hunks --apply` stages exactly the selected hunks and commits each group in order, after printing the plan and asking once.
+- Paths that cannot be split safely are refused before any prompt: binary content, renames, copies, symlinks, submodules, and files without a trailing newline. Nothing is sent when one is present; unstage it and retry.
+- Every hunk must be assigned exactly once. A plan that invents an id, drops a hunk, or repeats one is rejected, and so is a plan that collapses to a single group.
+- Safety gate: before anything is staged, each file is rebuilt from *all* its hunks and compared **by object id** with the blob already in the index. Wrong hunk arithmetic, a mangled encoding, or an unsupported file type all fail that check, and the command refuses rather than write a plausible but wrong tree.
+- Staging works by rebuilding content and pointing the index entry at a new blob, not by applying patches. A hunk's line numbers stop matching once an earlier commit consumes a neighbouring hunk, so a multi-step plan would drift.
+- `docs/safety.md` now states plainly which two commands write to the index, since "never stages" was no longer true.
+
+Also fixes a byte-fidelity bug in the Git plumbing: `run_git` read subprocess output in text mode, which applies universal-newline translation (CRLF to LF on read, LF to CRLF on write). Content read back from Git then hashed differently from the object it came from, which silently breaks any blob-level work. It now reads bytes and decodes explicitly.
+
 ## 1.0.0rc8 — Cost visibility and a live provider check
 
 - **`--verbose` now reports what a request will send and cost.** It already printed an estimated input token count; it now also names the response budget and, when you supply prices, an estimated cost. Commitron ships no price table on purpose: list prices change, differ per plan, and are discounted for cached input, so the arithmetic uses your numbers — `COMMITRON_PRICE_INPUT_PER_M` and `COMMITRON_PRICE_OUTPUT_PER_M` in US dollars per million tokens. A non-numeric or negative price is reported and ignored rather than silently producing a wrong figure.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "commitron"
-version = "1.0.0rc8"
+version = "1.0.0rc9"
 description = "A safer AI-powered Git assistant for the command line"
 readme = "README.md"
 requires-python = ">=3.11"

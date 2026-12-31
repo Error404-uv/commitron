@@ -86,3 +86,75 @@ commitron split
 ```
 
 With one file there is nothing to group. Use plain `commit`.
+
+## When the two changes are in the same file
+
+File-level grouping cannot help here, so reach for hunks. One file, two
+intentions: a bug fix near the top and an unrelated rename near the bottom.
+
+```bash
+commitron split --hunks
+```
+
+```
+┌─────────────────────────────── Commit 1 of 2 ───────────────────────────────┐
+│ Message: fix(auth): reject refresh tokens with no expiry claim              │
+│ Reason: the decoder now guards a missing claim instead of raising KeyError  │
+│ Hunks:                                                                      │
+│   - src/auth/tokens.py#1                                                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────── Commit 2 of 2 ───────────────────────────────┐
+│ Message: refactor(auth): rename decode to decode_unverified                 │
+│ Reason: the name now matches what the function actually promises            │
+│ Hunks:                                                                      │
+│   - src/auth/tokens.py#2                                                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+Plan only: the index was not touched.
+```
+
+Hunk ids are `path#n`, numbered from the top of each file. Nothing has moved yet.
+
+### Applying it
+
+```bash
+commitron split --hunks --apply
+```
+
+```
+Create 2 commits from these hunks? Each is staged and committed in order. [y/N]: y
+[1/2] fix(auth): reject refresh tokens with no expiry claim
+[2/2] refactor(auth): rename decode to decode_unverified
+Created 2 commit(s). The index matches the working tree.
+```
+
+Each commit contains exactly the lines from its group. `git show HEAD~1` shows
+only the fix; `git show HEAD` shows only the rename.
+
+### Why it refuses instead of guessing
+
+Three cases stop it before anything is sent:
+
+- **A path it cannot split safely** — binary content, a rename, a copy, a
+  symlink, a submodule, or a file with no trailing newline. Unstage that path and
+  run again; the rest can still be split.
+- **A plan that does not cover the diff exactly** — an invented hunk id, a
+  dropped hunk, a hunk in two groups, or a plan that collapses to one group.
+- **A rebuild that does not match the index.** Before staging, every file is
+  rebuilt from all its hunks and compared by object id with the blob already
+  staged. If they differ, the model of the diff is wrong and the tool says so
+  rather than writing a tree that looks right:
+
+```
+Refusing to split src/auth/tokens.py: rebuilding it from its hunks did not
+reproduce the staged content (63872b3a6b18 != 17f6c35100c0). Nothing was staged.
+```
+
+That last check is the one that matters. It also catches an encoding the reader
+mangled, which a text comparison would hide.
+
+### When to prefer file-level
+
+If the changes already live in separate files, `commitron split` is simpler: one
+group per file, nothing rewritten. Reach for `--hunks` only when a single file
+genuinely carries two intentions.

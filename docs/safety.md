@@ -8,9 +8,18 @@ and where the limits are.
 
 These are invariants, not preferences. Regressing one is a bug.
 
-**1. It never stages files for you.**
-There is no `git add .` anywhere in the codebase. `commitron stage` stages the
-paths you select, one whole file at a time. `commit` reads only the index.
+**1. It stages nothing you did not select.**
+There is no `git add .` anywhere in the codebase. `commit` reads the index and
+never writes to it.
+
+Two commands do write to the index, and both act only on an explicit selection:
+
+- `commitron stage` stages the whole files you pick.
+- `commitron split --hunks --apply` rewrites the index entries for the files in a
+  hunk plan you approved, so one file can span several commits.
+
+`split --hunks` without `--apply` is a read-only preview. Neither command touches
+a path outside your selection, and neither runs `git add`.
 
 **2. It never rewrites history or moves your work.**
 No `push`, `pull`, `fetch`, `reset`, `checkout`, `rebase`, `stash`, `clean`, or
@@ -85,6 +94,20 @@ prompt; use it only after looking at what you staged.
 **These are heuristics, not a scanner.** They catch shapes, not intent. Rotated,
 shortened, or unusual credential formats will pass through. The reliable control
 is what you put in the index — staged content is what gets sent.
+
+## How hunk-level staging stays safe
+
+`split --hunks --apply` does not apply patches. It rebuilds each file's content
+from the original base plus the selected hunks, writes that content as a blob, and
+points the index entry at it. Patches were rejected because a hunk's line numbers
+stop matching as soon as an earlier commit consumes a neighbouring hunk, so a
+multi-step plan would drift.
+
+Before writing anything, every file is rebuilt with *all* its hunks and compared
+by object id with the blob already staged. That comparison catches wrong hunk
+arithmetic, an encoding the readers mangled, and file types that should not be
+touched — a text comparison would miss the middle one. If it does not match, the
+command refuses and the index is left alone.
 
 ## Limits worth knowing
 

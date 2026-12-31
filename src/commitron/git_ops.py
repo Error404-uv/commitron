@@ -17,17 +17,25 @@ class GitResult:
     returncode: int
 
 
-def run_git(*args: str, check: bool = True) -> GitResult:
+def run_git(*args: str, check: bool = True, stdin: str | None = None) -> GitResult:
+    payload = stdin.encode("utf-8") if stdin is not None else None
     try:
+        # Bytes, decoded here on purpose. Text mode applies universal-newline
+        # translation: CRLF becomes LF on read and LF becomes CRLF on write, which
+        # silently changes a blob's bytes, so content read back from Git hashes
+        # differently from the object it came from.
         proc = subprocess.run(
-            ["git", *args], capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=30, check=False,
+            ["git", *args], capture_output=True, timeout=30, check=False, input=payload,
         )
     except FileNotFoundError as exc:
         raise GitError("Git executable was not found. Install Git and ensure it is on PATH.") from exc
     except subprocess.TimeoutExpired as exc:
         raise GitError("Git command timed out after 30 seconds.") from exc
-    result = GitResult(proc.stdout, proc.stderr, proc.returncode)
+    result = GitResult(
+        proc.stdout.decode("utf-8", "replace"),
+        proc.stderr.decode("utf-8", "replace"),
+        proc.returncode,
+    )
     if check and proc.returncode:
         detail = proc.stderr.strip() or proc.stdout.strip() or "Unknown Git error"
         raise GitError(detail)
@@ -173,3 +181,43 @@ def stage_paths(paths: List[str]) -> GitResult:
         raise GitError("A selected path is invalid.")
     unique_paths = list(dict.fromkeys(paths))
     return run_git("--literal-pathspecs", "add", "--", *unique_paths)
+
+def staged_diff_with_context(context: int = 3) -> str:
+    """Staged diff with a fixed context, so hunk boundaries are predictable."""
+    result = run_git("diff", "--cached", "--no-color", "--no-ext-diff",
+                     "--unified={}".format(context))
+    return result.stdout
+
+
+def head_exists() -> bool:
+    result = run_git("rev-parse", "--verify", "HEAD", check=False)
+    return result.returncode == 0
+
+
+def blob_at(rev_path: str) -> str:
+    """Content of a path at a revision-ish spec such as HEAD:file or :file.
+
+    ``:file`` is the staged version, ``HEAD:file`` the committed one.
+    """
+    result = run_git("show", rev_path, check=False)
+    if result.returncode != 0:
+        raise GitError(result.stderr.strip() or "Could not read {}".format(rev_path))
+    return result.stdout
+
+
+def hash_blob(text: str) -> str:
+    """Store text as a blob and return its object id."""
+    result = run_git("hash-object", "-w", "--stdin", stdin=text)
+    return result.stdout.strip()
+
+
+def index_blob_id(path: str) -> str:
+    result = run_git("rev-parse", ":{}".format(path), check=False)
+    if result.returncode != 0:
+        raise GitError("Path is not in the index: {}".format(path))
+    return result.stdout.strip()
+
+
+def set_index_blob(path: str, blob: str, mode: str = "100644") -> None:
+    """Point the index entry for path at an existing blob."""
+    run_git("update-index", "--add", "--cacheinfo", "{},{},{}".format(mode, blob, path))

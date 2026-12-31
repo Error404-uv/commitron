@@ -43,25 +43,25 @@ with a message already written — you still read and save it yourself.
 
 
 
-## What's new in 1.0.0rc8
+## What's new in 1.0.0rc9
 
+- **Hunk-level splitting.** `commitron split --hunks` groups individual hunks, so
+  one file holding two unrelated changes becomes two commits.
+  `split --hunks --apply` stages each group and commits it in order, after
+  showing the plan and asking once.
+- A plan is checked before anything moves: every file is rebuilt from its hunks
+  and compared **by object id** with the staged blob, so wrong hunk arithmetic or
+  an encoding mismatch fails loudly instead of producing a plausible wrong tree.
+  Binary files, renames and symlinks are refused up front, with nothing sent.
 - **`--verbose` shows what a request sends and costs** — estimated input tokens,
-  the response budget, and a cost estimate once you supply your own per-million
-  prices. No price table is baked in, because provider pricing moves.
+  the response budget, and a cost estimate once you supply your own prices.
 - **A live provider workflow** calls the real API on demand and weekly: it lists
   the models your key can use, then generates a message from a small real diff.
-  The mocked unit suite could not catch a retired model ID or a rejected request
-  field; this can.
-- **`commitron hook install`** puts Commitron inside `git commit` itself: `git add`,
-  `git commit`, and the message is already there to edit or clear. Fail-soft, so
-  it can never block a commit, and it refuses to send a diff that looks like it
-  holds a credential.
-- **`commitron models`** lists every model your own API key can use, straight from
-  the provider, with `--filter` and `--set`.
+- **`commitron hook install`** puts Commitron inside `git commit`: `git add`,
+  `git commit`, and the message is already there to edit or clear.
+- **`commitron models`** lists every model your own API key can use.
 - Anthropic was returning 404 for everyone: its default model had been retired
   upstream. Fixed, along with a request body current Claude models reject.
-- Packaging reduced to `pyproject.toml` plus `MANIFEST.in`; `setup.py`,
-  `setup.cfg`, `requirements.txt` and the legacy `smart_commit.py` are gone.
 
 ## Requirements
 

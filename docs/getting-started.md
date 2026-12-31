@@ -146,6 +146,8 @@ commitron stage                  # choose files interactively, one by one
 commitron history --analyze      # summarise recent commits with AI
 commitron branch suggest -d "add OAuth login"   # propose a branch name
 commitron split                  # group staged files into logical commits
+commitron split --hunks          # group hunks instead, when one file holds two changes
+commitron split --hunks --apply  # do it: stage and commit each group in order
 ```
 
 ## Uninstall

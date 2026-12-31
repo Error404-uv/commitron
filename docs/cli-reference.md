@@ -77,8 +77,47 @@ Suggest logical commit groups from staged files. Suggests only — it does not
 stage, unstage, or commit.
 
 ```
-commitron split [--style {conventional,gitmoji,plain}] [--allow-secrets] [-v]
+commitron split [--hunks] [--apply]
+                [--style {conventional,gitmoji,plain}] [--allow-secrets] [-v]
 ```
+
+Without `--hunks`, grouping is by file: every staged path lands in exactly one
+group. That cannot help when one file holds two unrelated changes.
+
+With `--hunks`, grouping is by hunk, so a single file can span several commits:
+
+```console
+$ commitron split --hunks
+┌─ Commit 1 of 2 ─────────────────────────────────────────────┐
+│ Message: fix(auth): reject tokens with no expiry claim      │
+│ Reason: guards the decoder against a missing claim          │
+│ Hunks:                                                      │
+│   - src/auth/tokens.py#1                                    │
+└─────────────────────────────────────────────────────────────┘
+Plan only: the index was not touched.
+```
+
+`--apply` executes the plan: for each group it stages exactly those hunks and
+commits them, in order. It prints the plan and asks once before touching
+anything, and needs an interactive terminal.
+
+```console
+$ commitron split --hunks --apply
+Create 2 commits from these hunks? Each is staged and committed in order. [y/N]:
+[1/2] fix(auth): reject tokens with no expiry claim
+[2/2] chore: rename the filler marker
+Created 2 commit(s). The index matches the working tree.
+```
+
+Every hunk must be assigned exactly once; a plan that invents an id, drops one,
+or repeats one is rejected. Paths that cannot be split — binary content, renames,
+copies, symlinks, submodules, or a file with no trailing newline — are refused
+before any prompt, and nothing is sent.
+
+Before anything is staged, every file is rebuilt from its hunks and the result is
+compared, by object id, with the blob already in the index. If the rebuild does
+not reproduce it byte for byte, the tool refuses rather than commit a tree that
+looks right.
 
 Requires at least two staged files. Every staged path must appear in exactly one
 group; a response that omits, duplicates, or invents a path is rejected.
