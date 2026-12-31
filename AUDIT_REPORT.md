@@ -2,6 +2,14 @@
 
 Audit date: 2026-11-07
 
+> **Superseded in part.** This document describes the tree as it was at the stated
+> date and is kept for the record rather than updated. Since then: the legacy
+> `smart_commit.py` shim has been removed outright, the provider set grew to seven,
+> packaging collapsed to `pyproject.toml` plus `MANIFEST.in`, hunk-level splitting
+> and the `prepare-commit-msg` hook were added, macOS moved to its own workflow, and
+> a live-provider workflow now exercises the real APIs. `CHANGELOG.md` is the
+> authoritative history; `README.md` describes the current behaviour.
+
 ## Scope and evidence
 
 This report separates the public `main` branch observed on GitHub from the locally built release-candidate source tree. The public repository was not modified.

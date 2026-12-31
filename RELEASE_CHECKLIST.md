@@ -1,5 +1,13 @@
 # Commitron 1.0.0 Release Checklist
 
+> **Superseded in part.** This document describes the tree as it was at the stated
+> date and is kept for the record rather than updated. Since then: the legacy
+> `smart_commit.py` shim has been removed outright, the provider set grew to seven,
+> packaging collapsed to `pyproject.toml` plus `MANIFEST.in`, hunk-level splitting
+> and the `prepare-commit-msg` hook were added, macOS moved to its own workflow, and
+> a live-provider workflow now exercises the real APIs. `CHANGELOG.md` is the
+> authoritative history; `README.md` describes the current behaviour.
+
 This checklist separates automated checks from checks that require hosted CI or real external services.
 
 ## Automated in the local release-candidate build
